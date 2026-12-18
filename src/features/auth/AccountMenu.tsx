@@ -6,6 +6,8 @@ import { LogOut } from "lucide-react";
 
 import { signOut, useSession } from "@/lib/auth-client";
 
+import { useCloudStore } from "@/features/cloud/cloudStore";
+
 export function AccountMenu() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
@@ -42,6 +44,8 @@ export function AccountMenu() {
 
   const handleSignOut = async () => {
     await signOut();
+    // El diagrama abierto no pertenece al siguiente usuario de este navegador.
+    useCloudStore.getState().clearCurrent();
     router.push("/");
     router.refresh();
   };
