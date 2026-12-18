@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import { toolFromKey } from "../tools";
 import { useDiagramStore } from "../store";
+import { useSaveStore } from "../saveStore";
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -26,6 +27,25 @@ export function useCanvasKeyboard() {
       if ((event.metaKey || event.ctrlKey) && key === "d") {
         event.preventDefault();
         state.duplicateNodes(state.selectedIds);
+        return;
+      }
+
+      if ((event.metaKey || event.ctrlKey) && key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) state.redo();
+        else state.undo();
+        return;
+      }
+
+      if ((event.metaKey || event.ctrlKey) && key === "y") {
+        event.preventDefault();
+        state.redo();
+        return;
+      }
+
+      if ((event.metaKey || event.ctrlKey) && key === "s") {
+        event.preventDefault();
+        useSaveStore.getState().saveNow();
         return;
       }
 

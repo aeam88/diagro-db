@@ -27,6 +27,7 @@ import {
   type Point,
 } from "./camera";
 import { PropertiesPanel } from "./components/PropertiesPanel";
+import { SaveIndicator } from "./components/SaveIndicator";
 import { Toolbar } from "./components/Toolbar";
 import { useCanvasKeyboard } from "./hooks/useCanvasKeyboard";
 import { useElementSize } from "./hooks/useElementSize";
@@ -167,6 +168,8 @@ export function Canvas() {
   const tool = useDiagramStore((state) => state.tool);
   const selectedIds = useDiagramStore((state) => state.selectedIds);
   const selectedEdgeIds = useDiagramStore((state) => state.selectedEdgeIds);
+  const canUndo = useDiagramStore((state) => state.past.length > 0);
+  const canRedo = useDiagramStore((state) => state.future.length > 0);
 
   useCanvasKeyboard();
 
@@ -333,6 +336,7 @@ export function Canvas() {
         next = selected;
       }
       state.setSelectedIds(next);
+      state.beginTransient();
 
       const world = screenToWorld(
         camera,
@@ -357,6 +361,7 @@ export function Canvas() {
   const handleResizeStart =
     (node: DiagramNode, handle: ResizeHandle, event: ReactPointerEvent<SVGGElement>) => {
       event.stopPropagation();
+      useDiagramStore.getState().beginTransient();
       const world = screenToWorld(
         camera,
         pointerPosition(event.clientX, event.clientY),
@@ -491,6 +496,7 @@ export function Canvas() {
   };
 
   const endGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    useDiagramStore.getState().endTransient();
     if (panRef.current?.pointerId === event.pointerId) {
       panRef.current = null;
       setPanning(false);
@@ -690,6 +696,7 @@ export function Canvas() {
       <div className="pointer-events-none absolute top-5 left-5">
         <Logo />
       </div>
+      <SaveIndicator />
 
       {/* Avís de conexión pendiente. */}
       {pendingConnection && (
@@ -711,6 +718,10 @@ export function Canvas() {
 
       <ZoomControls
         zoom={camera.zoom}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={() => useDiagramStore.getState().undo()}
+        onRedo={() => useDiagramStore.getState().redo()}
         onZoomIn={() => zoomBy(1.2)}
         onZoomOut={() => zoomBy(1 / 1.2)}
         onReset={resetZoom}
