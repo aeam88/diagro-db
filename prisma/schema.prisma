@@ -22,8 +22,23 @@ model User {
   image         String?
   sessions      Session[]
   accounts      Account[]
+  diagrams      Diagram[]
 
   @@map("user")
+}
+
+model Diagram {
+  id        String   @id @default(uuid())
+  name      String
+  nodes     Json
+  edges     Json
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("diagram")
 }
 model Session {
   id        String   @id
