@@ -3,6 +3,7 @@ import dagre from "dagre";
 import {
   createEdge,
   createNode,
+  type Cardinality,
   type Diagram,
   type DiagramEdge,
   type DiagramNode,
@@ -32,6 +33,15 @@ function clamp(min: number, value: number, max: number): number {
 
 function relationLabel(relation: SchemaRelation): string {
   return relation.name?.trim() || "relación";
+}
+
+/** Codifica la opcionalidad en la cardinalidad que se dibuja. */
+function edgeCardinality(
+  cardinality: SchemaRelation["fromCardinality"],
+  optional: boolean | undefined,
+): Cardinality {
+  if (cardinality === "1") return optional ? "0..1" : "1";
+  return optional ? "0..N" : "N";
 }
 
 function nodesBounds(nodes: DiagramNode[]) {
@@ -248,14 +258,20 @@ export function schemaToDiagram(
       createEdge({
         from: relation.from,
         to: relation.id,
-        fromCardinality: relation.fromCardinality,
+        fromCardinality: edgeCardinality(
+          relation.fromCardinality,
+          relation.fromOptional,
+        ),
         style: "solid",
         variant: "relationship",
       }),
       createEdge({
         from: relation.id,
         to: relation.to,
-        toCardinality: relation.toCardinality,
+        toCardinality: edgeCardinality(
+          relation.toCardinality,
+          relation.toOptional,
+        ),
         style: "solid",
         variant: "relationship",
       }),

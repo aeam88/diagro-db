@@ -28,6 +28,7 @@ interface RelationEnd {
   target: string;
   field: string;
   isList: boolean;
+  optional: boolean;
   relationName?: string;
   fkFields: string[];
   refFields: string[];
@@ -210,6 +211,7 @@ export function parsePrismaSchema(source: string): SchemaModel {
           target: baseType,
           field: name,
           isList,
+          optional,
           relationName: extractStringLiterals(
             relationAttribute?.args ?? "",
           )[0],
@@ -293,6 +295,8 @@ function pairRelations(ends: RelationEnd[]): SchemaRelation[] {
       // Relación declarada en un solo lado: se sobreentiende 1:N.
       const from = first.isList ? first.target : first.owner;
       const to = first.isList ? first.owner : first.target;
+      const fromAttributes = first.isList ? undefined : first.fkFields;
+      const toAttributes = first.isList ? undefined : first.refFields;
       relations.push({
         id: `rel_${nanoid(8)}`,
         name: first.relationName ?? first.field,
@@ -300,8 +304,12 @@ function pairRelations(ends: RelationEnd[]): SchemaRelation[] {
         to,
         fromCardinality: "N",
         toCardinality: "1",
-        fromAttribute: first.isList ? undefined : first.fkFields[0],
-        toAttribute: first.isList ? undefined : first.refFields[0],
+        fromOptional: false,
+        toOptional: first.isList ? false : first.optional,
+        fromAttribute: fromAttributes?.[0],
+        toAttribute: toAttributes?.[0],
+        fromAttributes,
+        toAttributes,
       });
       used.add(i);
       continue;
@@ -341,19 +349,20 @@ function pairRelations(ends: RelationEnd[]): SchemaRelation[] {
           ? second
           : null;
 
-    let fromAttribute: string | undefined;
-    let toAttribute: string | undefined;
+    let fromAttributes: string[] | undefined;
+    let toAttributes: string[] | undefined;
     if (fkSide) {
-      const fk = fkSide.fkFields[0];
-      const ref = fkSide.refFields[0];
       if (from === fkSide.owner) {
-        fromAttribute = fk;
-        toAttribute = ref;
+        fromAttributes = fkSide.fkFields;
+        toAttributes = fkSide.refFields;
       } else {
-        toAttribute = fk;
-        fromAttribute = ref;
+        toAttributes = fkSide.fkFields;
+        fromAttributes = fkSide.refFields;
       }
     }
+
+    const fromEnd = first.owner === from ? first : second.owner === from ? second : null;
+    const toEnd = first.owner === to ? first : second.owner === to ? second : null;
 
     relations.push({
       id: `rel_${nanoid(8)}`,
@@ -362,8 +371,12 @@ function pairRelations(ends: RelationEnd[]): SchemaRelation[] {
       to,
       fromCardinality,
       toCardinality,
-      fromAttribute,
-      toAttribute,
+      fromOptional: toEnd?.optional ?? false,
+      toOptional: fromEnd?.optional ?? false,
+      fromAttribute: fromAttributes?.[0],
+      toAttribute: toAttributes?.[0],
+      fromAttributes,
+      toAttributes,
     });
   }
 

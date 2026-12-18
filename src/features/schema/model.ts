@@ -33,9 +33,15 @@ export interface SchemaRelation {
   to: string;
   fromCardinality: RelationCardinality;
   toCardinality: RelationCardinality;
+  /** El extremo admite cero (0..1 / 0..N). */
+  fromOptional?: boolean;
+  toOptional?: boolean;
   /** Atributo que actúa como clave foránea, si el ORM lo necesita. */
   fromAttribute?: string;
   toAttribute?: string;
+  /** Claves foráneas completas (la primera coincide con fromAttribute). */
+  fromAttributes?: string[];
+  toAttributes?: string[];
 }
 
 export interface SchemaEnum {

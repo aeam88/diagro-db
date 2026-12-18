@@ -9,6 +9,7 @@ import { useCloudStore } from "@/features/cloud/cloudStore";
 import { ConflictDialog } from "@/features/cloud/ConflictDialog";
 import { NoticeToast } from "@/features/auth/NoticeToast";
 import { PendingIntentHandler } from "@/features/auth/PendingIntentHandler";
+import { ExportDialog } from "@/features/schema/ExportDialog";
 
 import { useDiagramStore } from "./store";
 import { Canvas } from "./Canvas";
@@ -41,6 +42,7 @@ export function CanvasPage({ initialDiagram }: { initialDiagram?: Diagram }) {
       </Suspense>
       <NoticeToast />
       <ConflictDialog />
+      <ExportDialog />
     </>
   );
 }

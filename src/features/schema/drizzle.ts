@@ -53,6 +53,10 @@ interface RelationCandidate {
   name?: string;
   fromAttribute?: string;
   toAttribute?: string;
+  fromAttributes?: string[];
+  toAttributes?: string[];
+  fromOptional?: boolean;
+  toOptional?: boolean;
 }
 
 function findTopLevelColon(text: string): number {
@@ -411,6 +415,9 @@ export function parseDrizzleSchema(source: string): SchemaModel {
         toCardinality: "1",
         fromAttribute: column.key,
         toAttribute: column.reference.targetColumn,
+        fromAttributes: [column.key],
+        toAttributes: [column.reference.targetColumn],
+        toOptional: column.nullable,
       });
     }
   }
@@ -482,6 +489,12 @@ export function parseDrizzleSchema(source: string): SchemaModel {
           existing.name = key;
           if (fk && !existing.fromAttribute) existing.fromAttribute = fk.column;
           if (ref && !existing.toAttribute) existing.toAttribute = ref.column;
+          if (!existing.fromAttributes) {
+            existing.fromAttributes = fields.map((field) => field.column);
+          }
+          if (!existing.toAttributes) {
+            existing.toAttributes = references.map((field) => field.column);
+          }
         } else {
           candidates.push({
             id: `rel_${nanoid(8)}`,
@@ -492,6 +505,8 @@ export function parseDrizzleSchema(source: string): SchemaModel {
             name: key,
             fromAttribute: fk?.column,
             toAttribute: ref?.column,
+            fromAttributes: fields.map((field) => field.column),
+            toAttributes: references.map((field) => field.column),
           });
         }
       }
@@ -518,8 +533,12 @@ export function parseDrizzleSchema(source: string): SchemaModel {
       to: candidate.to,
       fromCardinality: candidate.fromCardinality,
       toCardinality: candidate.toCardinality,
+      fromOptional: candidate.fromOptional,
+      toOptional: candidate.toOptional,
       fromAttribute: candidate.fromAttribute,
       toAttribute: candidate.toAttribute,
+      fromAttributes: candidate.fromAttributes,
+      toAttributes: candidate.toAttributes,
     }));
 
   return { entities, relations, enums };

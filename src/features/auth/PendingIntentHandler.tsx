@@ -6,19 +6,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 
 import { saveCurrentDiagram } from "@/features/cloud/saveDiagram";
-import { useNoticeStore } from "./noticeStore";
-import { INTENT_MESSAGES, isAuthIntent } from "./intent";
+import { useExportStore } from "@/features/schema/exportStore";
+import { isAuthIntent } from "./intent";
 
 /**
  * Retoma la acción pendiente tras volver del login/registro. `save` guarda en
- * la nube; `export` muestra el aviso de la Fase 8. El parámetro se limpia de
+ * la nube; `export` abre el diálogo de exportación. El parámetro se limpia de
  * la URL.
  */
 export function PendingIntentHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session } = useSession();
-  const showNotice = useNoticeStore((state) => state.show);
   const handled = useRef<string | null>(null);
 
   useEffect(() => {
@@ -36,13 +35,13 @@ export function PendingIntentHandler() {
     if (intent === "save") {
       void saveCurrentDiagram();
     } else {
-      showNotice(INTENT_MESSAGES.export);
+      useExportStore.getState().open();
     }
 
     const url = new URL(window.location.href);
     url.searchParams.delete("intent");
     router.replace(`${url.pathname}${url.search}`, { scroll: false });
-  }, [router, searchParams, session, showNotice]);
+  }, [router, searchParams, session]);
 
   return null;
 }

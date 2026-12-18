@@ -6,11 +6,6 @@ export const AUTH_INTENTS = ["save", "export"] as const;
 
 export type AuthIntent = (typeof AUTH_INTENTS)[number];
 
-export const INTENT_MESSAGES: Record<AuthIntent, string> = {
-  save: "El guardado en la nube llegará en la Fase 6.",
-  export: "La exportación a Prisma o Drizzle llegará en la Fase 8.",
-};
-
 export function isAuthIntent(value: unknown): value is AuthIntent {
   return (
     typeof value === "string" &&
