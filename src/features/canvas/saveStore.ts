@@ -1,0 +1,28 @@
+"use client";
+
+import { create } from "zustand";
+
+export type SaveStatus = "idle" | "saving" | "saved";
+
+interface SaveState {
+  status: SaveStatus;
+  markSaving: () => void;
+  markSaved: () => void;
+  /** Guardado manual (Cmd/Ctrl+S): muestra el indicador. */
+  saveNow: () => void;
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+export const useSaveStore = create<SaveState>()((set) => ({
+  status: "saved",
+
+  markSaving: () => set({ status: "saving" }),
+  markSaved: () => set({ status: "saved" }),
+
+  saveNow: () => {
+    set({ status: "saving" });
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => set({ status: "saved" }), 600);
+  },
+}));
