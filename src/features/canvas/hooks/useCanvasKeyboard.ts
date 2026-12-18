@@ -32,6 +32,7 @@ export function useCanvasKeyboard() {
       if (key === "delete" || key === "backspace") {
         event.preventDefault();
         state.deleteNodes(state.selectedIds);
+        state.deleteEdges(state.selectedEdgeIds);
         return;
       }
 

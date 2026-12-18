@@ -11,13 +11,22 @@ interface NodeShapeProps {
   selected: boolean;
   pending?: boolean;
   cursor?: string;
+  connectionHandles?: boolean;
   onPointerDown?: (event: ReactPointerEvent<SVGGElement>) => void;
   onDoubleClick?: (event: ReactPointerEvent<SVGGElement>) => void;
   onResizeStart?: (
     handle: ResizeHandle,
     event: ReactPointerEvent<SVGGElement>,
   ) => void;
+  onConnectStart?: (event: ReactPointerEvent<SVGGElement>) => void;
 }
+
+const CONNECTION_SIDES = [
+  { id: "left", x: -1, y: 0 },
+  { id: "right", x: 1, y: 0 },
+  { id: "top", x: 0, y: -1 },
+  { id: "bottom", x: 0, y: 1 },
+] as const;
 
 const FILL = "var(--color-raised)";
 const STROKE = "var(--color-line-strong)";
@@ -37,9 +46,11 @@ export function NodeShape({
   selected,
   pending = false,
   cursor = "default",
+  connectionHandles = false,
   onPointerDown,
   onDoubleClick,
   onResizeStart,
+  onConnectStart,
 }: NodeShapeProps) {
   const { width, height } = node;
   const active = selected || pending;
@@ -162,6 +173,34 @@ export function NodeShape({
           {node.label}
         </text>
       )}
+
+      {connectionHandles &&
+        onConnectStart &&
+        CONNECTION_SIDES.map((side) => {
+          const x = (side.x * width) / 2;
+          const y = (side.y * height) / 2;
+
+          return (
+            <g
+              key={side.id}
+              transform={`translate(${x} ${y})`}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                onConnectStart(event);
+              }}
+              style={{ cursor: "crosshair" }}
+            >
+              <circle r={11} fill="transparent" pointerEvents="all" />
+              <circle
+                r={5}
+                fill="var(--color-surface)"
+                stroke="var(--color-accent)"
+                strokeWidth={1.5}
+                pointerEvents="none"
+              />
+            </g>
+          );
+        })}
 
       {selected &&
         onResizeStart &&
