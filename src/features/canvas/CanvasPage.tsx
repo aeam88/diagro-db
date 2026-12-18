@@ -15,10 +15,6 @@ import { useDiagramStore } from "./store";
 import { Canvas } from "./Canvas";
 import { TopBar } from "./components/TopBar";
 
-/**
- * Escena del lienzo con sus controles flotantes. Si recibe un `initialDiagram`
- * (ruta `/diagram/[id]`), lo carga en el store y lo vincula al diagrama remoto.
- */
 export function CanvasPage({ initialDiagram }: { initialDiagram?: Diagram }) {
   useEffect(() => {
     if (!initialDiagram) return;

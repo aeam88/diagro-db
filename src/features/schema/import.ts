@@ -26,10 +26,6 @@ const DRIZZLE_EXTENSIONS = new Set([
   "cjs",
 ]);
 
-/**
- * Detecta el ORM por extensión o por contenido y devuelve el modelo
- * intermedio. Lanza `SchemaParseError` con un mensaje listo para mostrar.
- */
 export function parseSchemaText(fileName: string, text: string): ParseResult {
   if (!text.trim()) {
     throw new SchemaParseError("El archivo está vacío.");
@@ -67,10 +63,6 @@ export function parseSchemaText(fileName: string, text: string): ParseResult {
   return { orm, model };
 }
 
-/**
- * Lee un archivo, lo parsea y sustituye el diagrama actual por el importado.
- * La sustitución pasa por el historial, de modo que se puede deshacer.
- */
 export async function importSchemaFile(file: File): Promise<void> {
   let text: string;
   try {

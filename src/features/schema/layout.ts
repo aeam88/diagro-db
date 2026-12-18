@@ -35,7 +35,6 @@ function relationLabel(relation: SchemaRelation): string {
   return relation.name?.trim() || "relación";
 }
 
-/** Codifica la opcionalidad en la cardinalidad que se dibuja. */
 function edgeCardinality(
   cardinality: SchemaRelation["fromCardinality"],
   optional: boolean | undefined,
@@ -62,11 +61,6 @@ function nodesBounds(nodes: DiagramNode[]) {
   };
 }
 
-/**
- * Convierte el modelo intermedio en un diagrama posicionado. Las entidades y
- * relaciones se distribuyen con dagre; los atributos se apilan en la parte
- * superior de su entidad reservando ese espacio en el layout.
- */
 export function schemaToDiagram(
   model: SchemaModel,
   options: SchemaDiagramOptions,
@@ -100,10 +94,6 @@ export function schemaToDiagram(
     }
   }
 
-  /**
-   * Tamaño inflado de cada entidad: el real más el espacio reservado para la
-   * parrila de atributos superior. El centro de dagre es el centro del bloque.
-   */
   const inflatedSizes = new Map<string, { width: number; height: number }>();
   for (const entity of model.entities) {
     const size = entitySizes.get(entity.id)!;
@@ -159,7 +149,6 @@ export function schemaToDiagram(
 
   dagre.layout(graph);
 
-  // Entidades y atributos.
   for (const entity of model.entities) {
     const position = graph.node(entity.id);
     const size = entitySizes.get(entity.id)!;
@@ -234,7 +223,6 @@ export function schemaToDiagram(
     });
   }
 
-  // Relaciones y sus aristas.
   for (const relation of relations) {
     const position = graph.node(relation.id);
     const size = relationSizes.get(relation.id)!;
@@ -278,7 +266,6 @@ export function schemaToDiagram(
     );
   }
 
-  // Enums como notas de texto bajo el diagrama.
   if (model.enums.length > 0) {
     const bounds = nodesBounds(nodes);
     if (bounds) {
@@ -314,7 +301,6 @@ export function schemaToDiagram(
     }
   }
 
-  // Centra el contenido en el origen de coordenadas de mundo.
   const finalBounds = nodesBounds(nodes);
   if (finalBounds) {
     const offsetX = -(finalBounds.left + finalBounds.right) / 2;

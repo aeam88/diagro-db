@@ -183,6 +183,7 @@ export function NodeShape({
           return (
             <g
               key={side.id}
+              data-ui="true"
               transform={`translate(${x} ${y})`}
               onPointerDown={(event) => {
                 event.stopPropagation();
@@ -211,6 +212,7 @@ export function NodeShape({
           return (
             <rect
               key={handle.id}
+              data-ui="true"
               x={x - 4}
               y={y - 4}
               width={8}

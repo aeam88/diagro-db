@@ -10,9 +10,7 @@ export interface ConflictInfo {
 }
 
 interface CloudState {
-  /** Diagrama remoto al que corresponde el documento local. */
   currentId: string | null;
-  /** `updatedAt` del servidor la última vez que se guardó o cargó. */
   lastSavedUpdatedAt: string | null;
   conflict: ConflictInfo | null;
   setCurrent: (id: string, updatedAt: string) => void;
@@ -20,10 +18,6 @@ interface CloudState {
   setConflict: (conflict: ConflictInfo | null) => void;
 }
 
-/**
- * Relación entre el documento abierto en el lienzo y su diagrama en la nube.
- * Se persiste en localStorage para no perder el destino al recargar.
- */
 export const useCloudStore = create<CloudState>()(
   persist(
     (set) => ({

@@ -1,6 +1,5 @@
 import { nanoid } from "nanoid";
 
-/** Tipos de símbolo de la notación entidad-relación. */
 export type NodeKind =
   | "entity"
   | "weakEntity"
@@ -8,27 +7,20 @@ export type NodeKind =
   | "relationship"
   | "text";
 
-/** Cardinalidad mostrada en los extremos de una conexión. */
 export type Cardinality = "1" | "N" | "M" | "0..1" | "1..N" | "0..N";
 
 export type EdgeStyle = "solid" | "dashed" | "double";
 
-/**
- * Variantes de arista. `attribute` conecta una entidad con sus atributos y no
- * muestra cardinalidades; `relationship` (valor por defecto) es una arista ER.
- */
 export type EdgeVariant = "attribute" | "relationship";
 
 export interface DiagramNode {
   id: string;
   kind: NodeKind;
-  /** Centro del nodo en coordenadas de mundo. */
   x: number;
   y: number;
   width: number;
   height: number;
   label: string;
-  /** Tipo de dato (se usa en atributos y columnas). */
   dataType?: string;
   primaryKey: boolean;
   unique: boolean;
@@ -53,6 +45,8 @@ export interface Diagram {
   edges: DiagramEdge[];
   createdAt: string;
   updatedAt: string;
+  isPublic?: boolean;
+  shareId?: string | null;
 }
 
 const NODE_DEFAULTS: Record<
@@ -115,7 +109,6 @@ export function createEdge(
   };
 }
 
-/** Límites del nodo en coordenadas de mundo (su centro es x, y). */
 export function getNodeBounds(node: DiagramNode) {
   return {
     left: node.x - node.width / 2,
@@ -125,7 +118,6 @@ export function getNodeBounds(node: DiagramNode) {
   };
 }
 
-/** Devuelve una copia del diagrama con updatedAt refrescado. */
 export function touch(diagram: Diagram): Diagram {
   return { ...diagram, updatedAt: now() };
 }

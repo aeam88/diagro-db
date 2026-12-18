@@ -44,7 +44,6 @@ export function AccountMenu() {
 
   const handleSignOut = async () => {
     await signOut();
-    // El diagrama abierto no pertenece al siguiente usuario de este navegador.
     useCloudStore.getState().clearCurrent();
     router.push("/");
     router.refresh();

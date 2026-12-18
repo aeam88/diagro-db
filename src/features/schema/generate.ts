@@ -1,11 +1,3 @@
-/**
- * Generadores de código del modelo intermedio a Prisma y Drizzle.
- *
- * Los nombres se derivan de las etiquetas del diagrama respetando las
- * convenciones de cada ORM: modelos PascalCase en Prisma y variables
- * camelCase con columnas snake_case en Drizzle.
- */
-
 import {
   camelCase,
   pascalCase,
@@ -34,9 +26,7 @@ export function generateSchema(model: SchemaModel, orm: Orm): string {
 
 interface AttrField {
   attr: SchemaAttribute;
-  /** Nombre de campo en Prisma y de clave en Drizzle (camelCase). */
   name: string;
-  /** Nombre de columna SQL (snake_case). */
   sqlName: string;
   prismaType: string;
   drizzle: DrizzleColumnSpec;
@@ -59,7 +49,6 @@ interface FkField {
   prismaType: string;
   drizzle: DrizzleColumnSpec;
   refName: string;
-  /** Atributo ya presente en la entidad que actúa como FK. */
   existing?: AttrField;
 }
 
@@ -112,7 +101,6 @@ function buildEnumVars(model: SchemaModel): Map<string, string> {
   return vars;
 }
 
-/** La FK nunca debe ser `serial`: se referencia la PK con un tipo plano. */
 function fkDrizzleSpec(target: AttrField): DrizzleColumnSpec {
   if (target.drizzle.enum) return { ...target.drizzle, array: false };
 
@@ -183,7 +171,6 @@ function buildEntityPlans(
       pk = [synthetic];
     }
 
-    // Una PK numérica de un solo campo es auto-incremental en Drizzle.
     if (pk.length === 1 && !pk[0].drizzle.enum) {
       if (pk[0].drizzle.fn === "integer") {
         pk[0].drizzle = { fn: "serial", array: false };
@@ -292,7 +279,6 @@ function buildRelationPlans(
       owner = to;
       other = from;
     } else if (!toOptional) {
-      // La FK debe estar en el lado requerido: el opuesto es opcional.
       owner = from;
       other = to;
     } else if (!fromOptional) {
@@ -303,17 +289,12 @@ function buildRelationPlans(
       other = from;
     }
 
-    // El campo de relación de una entidad es opcional cuando la cardinalidad
-    // del extremo opuesto admite cero. En Prisma la FK debe estar en el lado
-    // requerido, así que el propietario nunca es opcional en 1:1.
     const ownerOptional =
       kind === "one-to-one"
         ? false
         : other === from
           ? fromOptional
           : toOptional;
-    // En 1:1 Prisma exige que el lado sin FK sea opcional: un 1:1
-    // obligatorio en ambos sentidos no se puede imponer en la base de datos.
     const otherOptional =
       kind === "one-to-one"
         ? true
@@ -333,7 +314,6 @@ function buildRelationPlans(
         ? `${camelCase(relationKey)}Id`
         : generatedBase;
 
-    // Si la FK ya existe como atributo (típico al importar), se reutiliza.
     const existingByName = new Map(
       owner.fields.map((field) => [field.name.toLowerCase(), field]),
     );
@@ -453,7 +433,6 @@ function pushPrismaRelation(
   const refNames = fk.map((field) => field.refName);
 
   for (const field of fk) {
-    // Si la FK ya existe como atributo, su línea ya se emite con el modelo.
     if (field.existing) continue;
 
     const parts = [
@@ -565,7 +544,6 @@ function drizzleColumnExpression(
   return expression;
 }
 
-/** Cierre de línea de columna: el comentario va después de la coma. */
 function drizzleLineEnd(spec: DrizzleColumnSpec): string {
   return spec.unsupported ? `, // tipo no reconocido: ${spec.unsupported}` : ",";
 }
@@ -617,7 +595,6 @@ function generateDrizzle(model: SchemaModel): string {
 
     for (const field of fk) {
       if (field.existing) {
-        // La FK ya existe como columna: solo hay que añadirle `.references()`.
         const references = existingReferences.get(owner.entity.id) ?? new Map();
         references.set(
           field.name,

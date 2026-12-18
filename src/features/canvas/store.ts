@@ -13,7 +13,6 @@ import {
   type DiagramNode,
 } from "@/features/diagrams/model";
 
-/** Herramientas disponibles en la barra flotante. */
 export type Tool =
   | "select"
   | "pan"
@@ -56,18 +55,9 @@ interface DiagramState {
   deleteEdges: (ids: string[]) => void;
 }
 
-/**
- * Estado del documento. Vive en localStorage (modo invitado) y mantiene un
- * historial de hasta 100 estados para deshacer/rehacer.
- */
 export const useDiagramStore = create<DiagramState>()(
   persist(
     (set) => {
-      /**
-       * Prepara la entrada de historial antes de una mutación.
-       * En modo transitorio (arrastres) solo registra la primera vez, para
-       * que todo el gesto cuente como un único paso de deshacer.
-       */
       const withHistory = (state: DiagramState): Partial<DiagramState> => {
         if (state.isTransient) {
           if (state.transientSnapshot) return {};

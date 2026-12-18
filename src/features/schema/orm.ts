@@ -1,4 +1,3 @@
-/** ORMs soportados por el importador/exportador del MVP. */
 export type Orm = "prisma" | "drizzle";
 
 export const ORMS: Orm[] = ["prisma", "drizzle"];

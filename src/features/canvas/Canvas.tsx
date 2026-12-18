@@ -35,10 +35,16 @@ import { useCanvasKeyboard } from "./hooks/useCanvasKeyboard";
 import { useElementSize } from "./hooks/useElementSize";
 import { EdgesLayer } from "./nodes/EdgesLayer";
 import { NodeShape, type ResizeHandle } from "./nodes/NodeShape";
-import { lineRectIntersection, snapToGrid } from "./geometry";
+import {
+  lineRectIntersection,
+  snapBoundsToGrid,
+  snapBoundsToGuides,
+  snapToGrid,
+} from "./geometry";
 import { isNodeTool } from "./tools";
 import { useDiagramStore } from "./store";
 import { ZoomControls } from "./ZoomControls";
+import { Minimap } from "./components/Minimap";
 
 const GRID_SIZE = 24;
 const MIN_WIDTH = 40;
@@ -166,6 +172,10 @@ export function Canvas() {
   } | null>(null);
   const [marquee, setMarquee] = useState<MarqueeState | null>(null);
   const [dropActive, setDropActive] = useState(false);
+  const [guides, setGuides] = useState<{
+    vertical: number[];
+    horizontal: number[];
+  }>({ vertical: [], horizontal: [] });
 
   const diagram = useDiagramStore((state) => state.diagram);
   const tool = useDiagramStore((state) => state.tool);
@@ -176,7 +186,6 @@ export function Canvas() {
 
   useCanvasKeyboard();
 
-  // Rueda: Ctrl/Cmd hace zoom al cursor; sin modificadores, desplaza.
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
@@ -206,7 +215,6 @@ export function Canvas() {
     return () => element.removeEventListener("wheel", onWheel);
   }, []);
 
-  // Barra espaciadora para desplazar el lienzo.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== "Space" || isEditableTarget(event.target)) return;
@@ -225,7 +233,6 @@ export function Canvas() {
     };
   }, []);
 
-  // Escape cancela la edición y la conexión pendiente.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -356,8 +363,6 @@ export function Canvas() {
         handleConnectorClick(node.id);
         return;
       }
-      // Con herramientas de forma también se puede seleccionar y arrastrar
-      // elementos existentes; colocar solo ocurre al pulsar el vacío.
       if (state.tool !== "select" && !isNodeTool(state.tool)) return;
 
       const selected = state.selectedIds;
@@ -450,7 +455,6 @@ export function Canvas() {
 
     if (state.tool === "eraser") return;
 
-    // Herramienta selección sobre el vacío: inicia un marquee.
     const marqueeState: MarqueeState = {
       start: world,
       current: world,
@@ -488,11 +492,50 @@ export function Canvas() {
       const dx = world.x - start.x;
       const dy = world.y - start.y;
       const state = useDiagramStore.getState();
+      const dragged = new Set(ids);
+      const others = state.diagram.nodes.filter((node) => !dragged.has(node.id));
+
+      const proposed = ids
+        .map((id) => {
+          const original = originals.get(id);
+          const node = state.diagram.nodes.find((item) => item.id === id);
+          if (!original || !node) return null;
+          const box = getNodeBounds(node);
+          return {
+            left: box.left + dx,
+            top: box.top + dy,
+            right: box.right + dx,
+            bottom: box.bottom + dy,
+          };
+        })
+        .filter((box): box is Rect => box !== null);
+
+      if (proposed.length === 0) return;
+
+      const group: Rect = {
+        left: Math.min(...proposed.map((box) => box.left)),
+        top: Math.min(...proposed.map((box) => box.top)),
+        right: Math.max(...proposed.map((box) => box.right)),
+        bottom: Math.max(...proposed.map((box) => box.bottom)),
+      };
+
+      const snapped = snapBoundsToGuides(group, others, GRID_SIZE, 8 / camera.zoom);
+      const shiftX = snapped.bounds.left - group.left;
+      const shiftY = snapped.bounds.top - group.top;
+
       ids.forEach((id) => {
         const original = originals.get(id);
         if (original) {
-          state.updateNode(id, { x: original.x + dx, y: original.y + dy });
+          state.updateNode(id, {
+            x: original.x + dx + shiftX,
+            y: original.y + dy + shiftY,
+          });
         }
+      });
+
+      setGuides({
+        vertical: snapped.vertical,
+        horizontal: snapped.horizontal,
       });
       return;
     }
@@ -506,7 +549,19 @@ export function Canvas() {
         world.x - start.x,
         world.y - start.y,
       );
-      useDiagramStore.getState().updateNode(id, next);
+      const bounds = {
+        left: next.x - next.width / 2,
+        top: next.y - next.height / 2,
+        right: next.x + next.width / 2,
+        bottom: next.y + next.height / 2,
+      };
+      const snapped = snapBoundsToGrid(bounds, GRID_SIZE, MIN_WIDTH, MIN_HEIGHT);
+      useDiagramStore.getState().updateNode(id, {
+        x: (snapped.left + snapped.right) / 2,
+        y: (snapped.top + snapped.bottom) / 2,
+        width: snapped.right - snapped.left,
+        height: snapped.bottom - snapped.top,
+      });
       return;
     }
 
@@ -539,6 +594,7 @@ export function Canvas() {
     }
     moveRef.current = null;
     resizeRef.current = null;
+    setGuides({ vertical: [], horizontal: [] });
     if (marqueeRef.current) {
       marqueeRef.current = null;
       setMarquee(null);
@@ -653,7 +709,7 @@ export function Canvas() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <svg className="absolute inset-0 h-full w-full">
+      <svg data-canvas="true" className="absolute inset-0 h-full w-full">
         <defs>
           <pattern
             id="canvas-grid"
@@ -685,6 +741,7 @@ export function Canvas() {
 
           {connectionPreviewEndpoints && (
             <line
+              data-ui="true"
               x1={connectionPreviewEndpoints.start.x}
               y1={connectionPreviewEndpoints.start.y}
               x2={connectionPreviewEndpoints.end.x}
@@ -695,6 +752,33 @@ export function Canvas() {
               pointerEvents="none"
             />
           )}
+
+          {guides.vertical.map((x) => (
+            <line
+              key={`guide-v-${x}`}
+              x1={x}
+              y1={gridTop}
+              x2={x}
+              y2={gridBottom}
+              stroke="var(--color-accent)"
+              strokeWidth={1}
+              strokeDasharray="4 4"
+              pointerEvents="none"
+            />
+          ))}
+          {guides.horizontal.map((y) => (
+            <line
+              key={`guide-h-${y}`}
+              x1={gridLeft}
+              y1={y}
+              x2={gridRight}
+              y2={y}
+              stroke="var(--color-accent)"
+              strokeWidth={1}
+              strokeDasharray="4 4"
+              pointerEvents="none"
+            />
+          ))}
 
           {diagram.nodes.map((node) => (
             <NodeShape
@@ -715,6 +799,7 @@ export function Canvas() {
 
           {marquee && (
             <rect
+              data-ui="true"
               x={Math.min(marquee.start.x, marquee.current.x)}
               y={Math.min(marquee.start.y, marquee.current.y)}
               width={Math.abs(marquee.current.x - marquee.start.x)}
@@ -729,7 +814,6 @@ export function Canvas() {
         </g>
       </svg>
 
-      {/* Viñeta suave en los bordes. */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgb(0_0_0/0.4)_100%)]" />
 
       {dropActive && (
@@ -745,13 +829,11 @@ export function Canvas() {
         </div>
       )}
 
-      {/* Marca. */}
       <div className="pointer-events-none absolute top-5 left-5">
         <Logo />
       </div>
       <SaveIndicator />
 
-      {/* Avís de conexión pendiente. */}
       {pendingConnection && (
         <div className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 rounded-full border border-line bg-raised/80 px-3 py-1.5 text-xs text-muted shadow-lg shadow-black/20 backdrop-blur">
           Conector: selecciona el elemento destino
@@ -761,7 +843,6 @@ export function Canvas() {
       <Toolbar />
       <PropertiesPanel />
 
-      {/* Ayuda. */}
       <div className="pointer-events-none absolute bottom-5 left-5 rounded-lg border border-line bg-raised/70 px-3 py-2 text-xs text-muted backdrop-blur">
         <span className="font-medium text-foreground">Espacio</span> + arrastrar
         para mover · <span className="font-medium text-foreground">Ctrl</span> +
@@ -781,7 +862,12 @@ export function Canvas() {
         onFit={fitToContent}
       />
 
-      {/* Editor de etiqueta inline. */}
+      <Minimap
+        camera={camera}
+        canvasSize={size}
+        onCameraChange={setCamera}
+      />
+
       {editingNode && editingScreen && (
         <input
           autoFocus

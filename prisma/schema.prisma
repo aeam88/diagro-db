@@ -34,6 +34,8 @@ model Diagram {
   edges     Json
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isPublic  Boolean  @default(false)
+  shareId   String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

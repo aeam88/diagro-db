@@ -8,7 +8,6 @@ export interface Size {
   height: number;
 }
 
-/** Cámara del lienzo: traslación en píxeles de pantalla y zoom. */
 export interface Camera {
   x: number;
   y: number;
@@ -43,7 +42,6 @@ export function worldToScreen(camera: Camera, point: Point): Point {
   };
 }
 
-/** Rectángulo del mundo visible, en coordenadas de mundo. */
 export function getVisibleWorldRect(camera: Camera, size: Size) {
   const topLeft = screenToWorld(camera, { x: 0, y: 0 });
   const bottomRight = screenToWorld(camera, {
@@ -59,7 +57,6 @@ export function getVisibleWorldRect(camera: Camera, size: Size) {
   };
 }
 
-/** Aplica zoom manteniendo fijo el punto del mundo que está bajo `pointer`. */
 export function zoomAt(camera: Camera, pointer: Point, nextZoom: number): Camera {
   const zoom = clampZoom(nextZoom);
   const world = screenToWorld(camera, pointer);
@@ -71,7 +68,6 @@ export function zoomAt(camera: Camera, pointer: Point, nextZoom: number): Camera
   };
 }
 
-/** Cámara que encaja los límites dados (o vuelve al origen si no hay contenido). */
 export function fitCamera(bounds: Bounds | null, size: Size, padding = 96): Camera {
   const origin: Camera = { x: 0, y: 0, zoom: 1 };
 

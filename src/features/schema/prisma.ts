@@ -34,7 +34,6 @@ interface RelationEnd {
   refFields: string[];
 }
 
-/** Localiza los bloques top-level `model`, `enum`, `view`, `type`, etc. */
 function extractBlocks(code: string): Block[] {
   const blocks: Block[] = [];
   const keywords = [
@@ -87,11 +86,6 @@ function extractBlocks(code: string): Block[] {
   return blocks;
 }
 
-/**
- * Divide el cuerpo de un modelo en definiciones de field. Las líneas que
- * empiezan por `@` o que continuan una expresión sin cerrar se fusionan con
- * el field anterior.
- */
 function splitFields(body: string): string[] {
   const fields: string[] = [];
   let current = "";
@@ -126,7 +120,6 @@ function splitFields(body: string): string[] {
   return fields;
 }
 
-/** `@@id([...])` y `@@unique([...])` a nivel de modelo. */
 function parseBlockAttributes(body: string): {
   pkFields: string[];
   uniqueFields: string[];
@@ -292,7 +285,6 @@ function pairRelations(ends: RelationEnd[]): SchemaRelation[] {
     }
 
     if (j === -1) {
-      // Relación declarada en un solo lado: se sobreentiende 1:N.
       const from = first.isList ? first.target : first.owner;
       const to = first.isList ? first.owner : first.target;
       const fromAttributes = first.isList ? undefined : first.fkFields;

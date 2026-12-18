@@ -110,7 +110,6 @@ function NodeShape({ node }: { node: DiagramNode }) {
   }
 }
 
-/** Miniatura simplificada del diagrama para las tarjetas del dashboard. */
 export function DiagramThumbnail({
   nodes,
   edges,

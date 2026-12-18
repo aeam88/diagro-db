@@ -12,7 +12,6 @@ interface ExportState {
   setOrm: (orm: Orm) => void;
 }
 
-/** Estado del diálogo de exportación, compartido entre la barra y el login. */
 export const useExportStore = create<ExportState>()((set) => ({
   isOpen: false,
   orm: "prisma",

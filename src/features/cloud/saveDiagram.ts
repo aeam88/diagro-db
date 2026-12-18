@@ -11,8 +11,6 @@ import { useCloudStore } from "./cloudStore";
 function adoptRemote(diagram: Diagram) {
   const current = useDiagramStore.getState().diagram;
 
-  // El id y nombre locales pasan a ser los del servidor; el resto del
-  // documento ya es exactamente lo enviado.
   if (current.id !== diagram.id || current.name !== diagram.name) {
     useDiagramStore.setState({
       diagram: { ...current, id: diagram.id, name: diagram.name },
@@ -46,11 +44,6 @@ function handleFailure(error: unknown): never {
   throw error;
 }
 
-/**
- * Guarda el documento actual en la nube. Si nunca se ha guardado, crea el
- * diagrama; si ya tiene destino, hace PATCH con detección básica de
- * conflictos mediante `expectedUpdatedAt`.
- */
 export async function saveCurrentDiagram(options: { force?: boolean } = {}) {
   const { diagram } = useDiagramStore.getState();
   const cloud = useCloudStore.getState();
@@ -84,7 +77,6 @@ export async function saveCurrentDiagram(options: { force?: boolean } = {}) {
     adoptRemote(updated);
     useSaveStore.getState().markSaved();
   } catch (error) {
-    // El diagrama se eliminó en otra sesión: se vuelve a crear.
     if (error instanceof ApiError && error.status === 404 && !options.force) {
       cloud.clearCurrent();
       await saveCurrentDiagram();
@@ -94,7 +86,6 @@ export async function saveCurrentDiagram(options: { force?: boolean } = {}) {
   }
 }
 
-/** Sustituye el documento local por la versión más reciente del servidor. */
 export async function reloadCurrentDiagram() {
   const cloud = useCloudStore.getState();
   if (!cloud.currentId) return;

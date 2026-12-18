@@ -1,9 +1,3 @@
-/**
- * Utilidades de nombres para generar identificadores válidos en Prisma y
- * Drizzle a partir de las etiquetas libres del diagrama.
- */
-
-/** Divide una etiqueta en palabras (camelCase, PascalCase, snake_case…). */
 export function words(value: string): string[] {
   return value
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -41,7 +35,6 @@ export function snakeCase(value: string, fallback = "campo"): string {
   return joined || fallback;
 }
 
-/** Identificador conservando mayúsculas (valores de enum, nombres de modelo). */
 export function sanitizeIdentifier(value: string, fallback: string): string {
   const cleaned = value.replace(/[^A-Za-z0-9_]/g, "_");
   const trimmed = cleaned.replace(/^_+/, "");
@@ -69,7 +62,6 @@ export function pluralize(word: string): string {
   return `${value}s`;
 }
 
-/** Devuelve un nombre único dentro de `used` (añade 2, 3, … si hace falta). */
 export function uniqueName(base: string, used: Set<string>): string {
   let name = base;
   let suffix = 2;

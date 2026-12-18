@@ -9,7 +9,6 @@ interface SaveState {
   markSaving: () => void;
   markSaved: () => void;
   markError: () => void;
-  /** Guardado manual (Cmd/Ctrl+S): muestra el indicador. */
   saveNow: () => void;
 }
 

@@ -3,10 +3,6 @@
 import { reloadCurrentDiagram, saveCurrentDiagram } from "./saveDiagram";
 import { useCloudStore } from "./cloudStore";
 
-/**
- * Conflicto básico: otra sesión actualizó el diagrama en el servidor después
- * de la última guardia local. El usuario puede sobrescribir o recargar.
- */
 export function ConflictDialog() {
   const conflict = useCloudStore((state) => state.conflict);
   const setConflict = useCloudStore((state) => state.setConflict);
@@ -24,7 +20,7 @@ export function ConflictDialog() {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+    <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4">
       <div
         role="dialog"
         aria-modal="true"

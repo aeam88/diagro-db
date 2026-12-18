@@ -9,11 +9,6 @@ import { saveCurrentDiagram } from "@/features/cloud/saveDiagram";
 import { useExportStore } from "@/features/schema/exportStore";
 import { isAuthIntent } from "./intent";
 
-/**
- * Retoma la acción pendiente tras volver del login/registro. `save` guarda en
- * la nube; `export` abre el diálogo de exportación. El parámetro se limpia de
- * la URL.
- */
 export function PendingIntentHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();

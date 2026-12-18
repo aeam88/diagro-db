@@ -1,14 +1,6 @@
-/**
- * Utilidades de análisis léxico compartidas por los parsers de schemas.
- *
- * No es un AST completo: recortan comentarios respetando strings, encuentran
- * bloques y llamadas por equilibrio de paréntesis/llaves y dividen argumentos
- * en el nivel superior. Es suficiente para los schemas de Prisma y Drizzle.
- */
 
 const QUOTES = new Set(['"', "'", "`"]);
 
-/** Elimina comentarios de línea y bloque conservando la longitud del texto. */
 export function stripComments(source: string): string {
   let result = "";
   let quote: string | null = null;
@@ -65,7 +57,6 @@ export function stripComments(source: string): string {
   return result;
 }
 
-/** Índice del cierre que equilibra el aperturador en `openIndex` (-1 si no). */
 export function findMatching(
   source: string,
   openIndex: number,
@@ -102,7 +93,6 @@ export function findMatching(
   return -1;
 }
 
-/** Divide un texto por un delimitador de un carácter en el nivel superior. */
 export function splitTopLevel(text: string, delimiter = ","): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -139,7 +129,6 @@ export function splitTopLevel(text: string, delimiter = ","): string[] {
   return parts.filter(Boolean);
 }
 
-/** Extrae literales de string en orden, resolviendo escapados sencillos. */
 export function extractStringLiterals(text: string): string[] {
   const values: string[] = [];
   let i = 0;
@@ -173,7 +162,6 @@ export function extractStringLiterals(text: string): string[] {
   return values;
 }
 
-/** Profundidad neta de (), [] y {} fuera de strings (para unimos líneas). */
 export function netDepth(text: string): number {
   let depth = 0;
   let quote: string | null = null;
@@ -206,11 +194,6 @@ export interface CallMatch {
   args: string;
 }
 
-/**
- * Localiza llamadas a `callee` con sus argumentos equilibrados. Por defecto
- * solo en el nivel superior; con `depthZeroOnly: false` también dentro de
- * bloques (útil para las restricciones de tabla de Drizzle).
- */
 export function findCalls(
   source: string,
   callee: string,
@@ -306,7 +289,6 @@ export function findCalls(
   return matches;
 }
 
-/** Nombre de la variable asignada inmediatamente antes de una llamada. */
 export function findAssignedName(
   source: string,
   callStart: number,
@@ -325,7 +307,6 @@ export function findAssignedName(
   return identifier ? identifier[1] : null;
 }
 
-/** Índice del primer carácter fuera de un string (-1 si no aparece). */
 export function indexOfOutsideStrings(
   text: string,
   target: string,
@@ -353,7 +334,6 @@ export function indexOfOutsideStrings(
   return -1;
 }
 
-/** Convierte un objeto literal simple `{ clave: valor, ... }` a un mapa. */
 export function parseOptionsObject(text: string): Record<string, string> {
   const open = indexOfOutsideStrings(text, "{");
   if (open === -1) return {};
@@ -374,7 +354,6 @@ export function parseOptionsObject(text: string): Record<string, string> {
   return result;
 }
 
-/** Quita las comillas de un valor de opción, si las tiene. */
 export function unquoteOption(value: string | undefined): string | undefined {
   if (value == null) return undefined;
   const trimmed = value.trim();
@@ -387,10 +366,6 @@ export function unquoteOption(value: string | undefined): string | undefined {
   return trimmed;
 }
 
-/**
- * Atributos de field de Prisma (`@id`, `@relation(...)`, ...). Los block
- * attributes (`@@...`) se ignoran aquí y se tratan aparte.
- */
 export function parseAttributeList(
   text: string,
 ): { name: string; args: string }[] {
