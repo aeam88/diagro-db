@@ -28,12 +28,16 @@ export type Tool =
 interface DiagramState {
   diagram: Diagram;
   tool: Tool;
+  selectedIds: string[];
   setTool: (tool: Tool) => void;
+  setSelectedIds: (ids: string[]) => void;
   setDiagram: (diagram: Diagram) => void;
   setName: (name: string) => void;
   addNode: (partial: Partial<DiagramNode> & { kind: DiagramNode["kind"] }) => string;
   updateNode: (id: string, patch: Partial<DiagramNode>) => void;
   removeNode: (id: string) => void;
+  deleteNodes: (ids: string[]) => void;
+  duplicateNodes: (ids: string[]) => void;
   addEdge: (partial: Partial<DiagramEdge> & { from: string; to: string }) => string;
   updateEdge: (id: string, patch: Partial<DiagramEdge>) => void;
   removeEdge: (id: string) => void;
@@ -48,8 +52,10 @@ export const useDiagramStore = create<DiagramState>()(
     (set) => ({
       diagram: createDiagram(),
       tool: "select",
+      selectedIds: [],
 
       setTool: (tool) => set({ tool }),
+      setSelectedIds: (ids) => set({ selectedIds: ids }),
       setDiagram: (diagram) => set({ diagram }),
       setName: (name) =>
         set((state) => ({ diagram: touch({ ...state.diagram, name }) })),
@@ -77,6 +83,7 @@ export const useDiagramStore = create<DiagramState>()(
 
       removeNode: (id) =>
         set((state) => ({
+          selectedIds: state.selectedIds.filter((selected) => selected !== id),
           diagram: touch({
             ...state.diagram,
             nodes: state.diagram.nodes.filter((node) => node.id !== id),
@@ -85,6 +92,39 @@ export const useDiagramStore = create<DiagramState>()(
             ),
           }),
         })),
+
+      deleteNodes: (ids) => {
+        const idSet = new Set(ids);
+        set((state) => ({
+          selectedIds: state.selectedIds.filter((id) => !idSet.has(id)),
+          diagram: touch({
+            ...state.diagram,
+            nodes: state.diagram.nodes.filter((node) => !idSet.has(node.id)),
+            edges: state.diagram.edges.filter(
+              (edge) => !idSet.has(edge.from) && !idSet.has(edge.to),
+            ),
+          }),
+        }));
+      },
+
+      duplicateNodes: (ids) => {
+        const idSet = new Set(ids);
+        set((state) => {
+          const clones = state.diagram.nodes
+            .filter((node) => idSet.has(node.id))
+            .map((node) =>
+              createNode({ ...node, id: undefined, x: node.x + 24, y: node.y + 24 }),
+            );
+
+          return {
+            selectedIds: clones.map((node) => node.id),
+            diagram: touch({
+              ...state.diagram,
+              nodes: [...state.diagram.nodes, ...clones],
+            }),
+          };
+        });
+      },
 
       addEdge: (partial) => {
         const edge = createEdge(partial);
