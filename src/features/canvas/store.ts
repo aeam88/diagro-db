@@ -29,8 +29,10 @@ interface DiagramState {
   diagram: Diagram;
   tool: Tool;
   selectedIds: string[];
+  selectedEdgeIds: string[];
   setTool: (tool: Tool) => void;
   setSelectedIds: (ids: string[]) => void;
+  setSelectedEdgeIds: (ids: string[]) => void;
   setDiagram: (diagram: Diagram) => void;
   setName: (name: string) => void;
   addNode: (partial: Partial<DiagramNode> & { kind: DiagramNode["kind"] }) => string;
@@ -41,6 +43,7 @@ interface DiagramState {
   addEdge: (partial: Partial<DiagramEdge> & { from: string; to: string }) => string;
   updateEdge: (id: string, patch: Partial<DiagramEdge>) => void;
   removeEdge: (id: string) => void;
+  deleteEdges: (ids: string[]) => void;
 }
 
 /**
@@ -53,9 +56,11 @@ export const useDiagramStore = create<DiagramState>()(
       diagram: createDiagram(),
       tool: "select",
       selectedIds: [],
+      selectedEdgeIds: [],
 
       setTool: (tool) => set({ tool }),
-      setSelectedIds: (ids) => set({ selectedIds: ids }),
+      setSelectedIds: (ids) => set({ selectedIds: ids, selectedEdgeIds: [] }),
+      setSelectedEdgeIds: (ids) => set({ selectedEdgeIds: ids, selectedIds: [] }),
       setDiagram: (diagram) => set({ diagram }),
       setName: (name) =>
         set((state) => ({ diagram: touch({ ...state.diagram, name }) })),
@@ -84,6 +89,7 @@ export const useDiagramStore = create<DiagramState>()(
       removeNode: (id) =>
         set((state) => ({
           selectedIds: state.selectedIds.filter((selected) => selected !== id),
+          selectedEdgeIds: [],
           diagram: touch({
             ...state.diagram,
             nodes: state.diagram.nodes.filter((node) => node.id !== id),
@@ -97,6 +103,7 @@ export const useDiagramStore = create<DiagramState>()(
         const idSet = new Set(ids);
         set((state) => ({
           selectedIds: state.selectedIds.filter((id) => !idSet.has(id)),
+          selectedEdgeIds: [],
           diagram: touch({
             ...state.diagram,
             nodes: state.diagram.nodes.filter((node) => !idSet.has(node.id)),
@@ -149,11 +156,27 @@ export const useDiagramStore = create<DiagramState>()(
 
       removeEdge: (id) =>
         set((state) => ({
+          selectedEdgeIds: state.selectedEdgeIds.filter(
+            (edgeId) => edgeId !== id,
+          ),
           diagram: touch({
             ...state.diagram,
             edges: state.diagram.edges.filter((edge) => edge.id !== id),
           }),
         })),
+
+      deleteEdges: (ids) => {
+        const idSet = new Set(ids);
+        set((state) => ({
+          selectedEdgeIds: state.selectedEdgeIds.filter(
+            (edgeId) => !idSet.has(edgeId),
+          ),
+          diagram: touch({
+            ...state.diagram,
+            edges: state.diagram.edges.filter((edge) => !idSet.has(edge.id)),
+          }),
+        }));
+      },
     }),
     {
       name: "diagro:diagram",

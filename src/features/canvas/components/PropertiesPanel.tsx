@@ -14,7 +14,13 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { getNodeBounds, type DiagramNode } from "@/features/diagrams/model";
+import {
+  getNodeBounds,
+  type Cardinality,
+  type DiagramEdge,
+  type DiagramNode,
+  type EdgeStyle,
+} from "@/features/diagrams/model";
 
 import { useDiagramStore } from "../store";
 
@@ -302,15 +308,189 @@ function MultiProperties({ ids }: { ids: string[] }) {
   );
 }
 
+const CARDINALITY_OPTIONS = [
+  { value: "1", label: "1" },
+  { value: "N", label: "N" },
+  { value: "M", label: "M" },
+  { value: "0..1", label: "0..1" },
+  { value: "1..N", label: "1..N" },
+  { value: "0..N", label: "0..N" },
+];
+
+const STYLE_OPTIONS: { value: EdgeStyle; label: string }[] = [
+  { value: "solid", label: "Sólida" },
+  { value: "dashed", label: "Discontinua" },
+  { value: "double", label: "Doble" },
+];
+
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[11px] text-muted">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-lg border border-line bg-overlay px-2.5 py-1.5 text-sm text-foreground transition-colors outline-none focus:border-accent"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function EdgeProperties({
+  edge,
+  fromName,
+  toName,
+  updateEdge,
+  onDelete,
+}: {
+  edge: DiagramEdge;
+  fromName: string;
+  toName: string;
+  updateEdge: (id: string, patch: Partial<DiagramEdge>) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-muted">
+        {fromName} → {toName}
+      </p>
+
+      <SelectField
+        label={`Cardinalidad en ${fromName}`}
+        value={edge.fromCardinality ?? ""}
+        options={[{ value: "", label: "—" }, ...CARDINALITY_OPTIONS]}
+        onChange={(value) =>
+          updateEdge(edge.id, {
+            fromCardinality: (value || undefined) as Cardinality | undefined,
+          })
+        }
+      />
+
+      <SelectField
+        label={`Cardinalidad en ${toName}`}
+        value={edge.toCardinality ?? ""}
+        options={[{ value: "", label: "—" }, ...CARDINALITY_OPTIONS]}
+        onChange={(value) =>
+          updateEdge(edge.id, {
+            toCardinality: (value || undefined) as Cardinality | undefined,
+          })
+        }
+      />
+
+      <Field label="Etiqueta">
+        <input
+          value={edge.label ?? ""}
+          placeholder="relación"
+          onChange={(event) =>
+            updateEdge(edge.id, { label: event.target.value })
+          }
+          className={inputClass}
+        />
+      </Field>
+
+      <SelectField
+        label="Estilo de línea"
+        value={edge.style}
+        options={STYLE_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+        }))}
+        onChange={(value) =>
+          updateEdge(edge.id, { style: value as EdgeStyle })
+        }
+      />
+
+      <button
+        type="button"
+        onClick={onDelete}
+        className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line text-xs font-medium text-red-400 transition-colors hover:border-red-400/40 hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        Eliminar conexión
+      </button>
+    </div>
+  );
+}
+
 export function PropertiesPanel() {
   const selectedIds = useDiagramStore((state) => state.selectedIds);
+  const selectedEdgeIds = useDiagramStore((state) => state.selectedEdgeIds);
   const nodes = useDiagramStore((state) => state.diagram.nodes);
+  const edges = useDiagramStore((state) => state.diagram.edges);
   const updateNode = useDiagramStore((state) => state.updateNode);
+  const updateEdge = useDiagramStore((state) => state.updateEdge);
   const deleteNodes = useDiagramStore((state) => state.deleteNodes);
+  const deleteEdges = useDiagramStore((state) => state.deleteEdges);
   const duplicateNodes = useDiagramStore((state) => state.duplicateNodes);
 
   const selected = nodes.filter((node) => selectedIds.includes(node.id));
-  if (selected.length === 0) return null;
+  const selectedEdges = edges.filter((edge) =>
+    selectedEdgeIds.includes(edge.id),
+  );
+
+  if (selected.length === 0 && selectedEdges.length === 0) return null;
+
+  if (selectedEdges.length > 0) {
+    const edge = selectedEdges[0];
+    const fromNode = nodes.find((node) => node.id === edge.from);
+    const toNode = nodes.find((node) => node.id === edge.to);
+
+    return (
+      <aside
+        className="absolute top-5 right-5 w-64 rounded-xl border border-line bg-raised/80 p-4 shadow-xl shadow-black/30 backdrop-blur"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Conexión</h2>
+          <span className="rounded-md bg-overlay px-2 py-0.5 text-[11px] text-muted">
+            {selectedEdges.length > 1
+              ? `${selectedEdges.length} seleccionadas`
+              : "arista"}
+          </span>
+        </div>
+
+        {selectedEdges.length === 1 ? (
+          <EdgeProperties
+            edge={edge}
+            fromName={fromNode?.label ?? "—"}
+            toName={toNode?.label ?? "—"}
+            updateEdge={updateEdge}
+            onDelete={() => deleteEdges([edge.id])}
+          />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <p className="text-xs text-muted">
+              Se han seleccionado {selectedEdges.length} conexiones.
+            </p>
+            <button
+              type="button"
+              onClick={() => deleteEdges(selectedEdgeIds)}
+              className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-line text-xs font-medium text-red-400 transition-colors hover:border-red-400/40 hover:bg-red-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Eliminar conexiones
+            </button>
+          </div>
+        )}
+      </aside>
+    );
+  }
 
   const single = selected.length === 1 ? selected[0] : null;
 

@@ -11,6 +11,7 @@ import {
 import { Logo } from "@/components/Logo";
 import {
   getNodeBounds,
+  type Cardinality,
   type DiagramNode,
   type NodeKind,
 } from "@/features/diagrams/model";
@@ -31,7 +32,7 @@ import { useCanvasKeyboard } from "./hooks/useCanvasKeyboard";
 import { useElementSize } from "./hooks/useElementSize";
 import { EdgesLayer } from "./nodes/EdgesLayer";
 import { NodeShape, type ResizeHandle } from "./nodes/NodeShape";
-import { snapToGrid } from "./geometry";
+import { lineRectIntersection, snapToGrid } from "./geometry";
 import { isNodeTool } from "./tools";
 import { useDiagramStore } from "./store";
 import { ZoomControls } from "./ZoomControls";
@@ -88,6 +89,33 @@ function intersects(a: Rect, b: Rect): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
+function pointInRect(point: Point, rect: Rect): boolean {
+  return (
+    point.x >= rect.left &&
+    point.x <= rect.right &&
+    point.y >= rect.top &&
+    point.y <= rect.bottom
+  );
+}
+
+const CARDINALITY_ORDER: Cardinality[] = ["1", "N", "M", "0..1", "1..N", "0..N"];
+
+function getConnectionPreview(
+  nodes: DiagramNode[],
+  preview: { fromId: string; point: Point } | null,
+) {
+  if (!preview) return null;
+  const from = nodes.find((node) => node.id === preview.fromId);
+  if (!from) return null;
+
+  const start = lineRectIntersection(
+    { x: from.x, y: from.y },
+    preview.point,
+    getNodeBounds(from),
+  );
+  return { start, end: preview.point };
+}
+
 function resizeNode(
   original: { x: number; y: number; width: number; height: number },
   handle: ResizeHandle,
@@ -129,11 +157,16 @@ export function Canvas() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [pendingConnection, setPendingConnection] = useState<string | null>(null);
+  const [connectionPreview, setConnectionPreview] = useState<{
+    fromId: string;
+    point: Point;
+  } | null>(null);
   const [marquee, setMarquee] = useState<MarqueeState | null>(null);
 
   const diagram = useDiagramStore((state) => state.diagram);
   const tool = useDiagramStore((state) => state.tool);
   const selectedIds = useDiagramStore((state) => state.selectedIds);
+  const selectedEdgeIds = useDiagramStore((state) => state.selectedEdgeIds);
 
   useCanvasKeyboard();
 
@@ -192,6 +225,7 @@ export function Canvas() {
       if (event.key !== "Escape") return;
       setEditingId(null);
       setPendingConnection(null);
+      setConnectionPreview(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -235,6 +269,39 @@ export function Canvas() {
     }
     useDiagramStore.getState().addEdge({ from: pendingConnection, to: id });
     setPendingConnection(null);
+  };
+
+  const handleSelectEdge = (id: string) => {
+    useDiagramStore.getState().setSelectedEdgeIds([id]);
+  };
+
+  const handleCycleCardinality = (edgeId: string, end: "from" | "to") => {
+    const state = useDiagramStore.getState();
+    const edge = state.diagram.edges.find((item) => item.id === edgeId);
+    if (!edge) return;
+
+    const current = end === "from" ? edge.fromCardinality : edge.toCardinality;
+    const index = current ? CARDINALITY_ORDER.indexOf(current) : -1;
+    const next = CARDINALITY_ORDER[(index + 1) % CARDINALITY_ORDER.length];
+
+    state.updateEdge(
+      edgeId,
+      end === "from"
+        ? { fromCardinality: next }
+        : { toCardinality: next },
+    );
+  };
+
+  const handleConnectStart = (
+    node: DiagramNode,
+    event: ReactPointerEvent<SVGGElement>,
+  ) => {
+    const world = screenToWorld(
+      camera,
+      pointerPosition(event.clientX, event.clientY),
+    );
+    setPendingConnection(node.id);
+    setConnectionPreview({ fromId: node.id, point: world });
   };
 
   const handleNodePointerDown =
@@ -356,6 +423,14 @@ export function Canvas() {
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const position = pointerPosition(event.clientX, event.clientY);
 
+    if (connectionPreview) {
+      setConnectionPreview({
+        ...connectionPreview,
+        point: screenToWorld(camera, position),
+      });
+      return;
+    }
+
     if (panRef.current) {
       const pan = panRef.current;
       setCamera({
@@ -426,6 +501,25 @@ export function Canvas() {
       marqueeRef.current = null;
       setMarquee(null);
     }
+    if (connectionPreview) {
+      const world = screenToWorld(
+        camera,
+        pointerPosition(event.clientX, event.clientY),
+      );
+      const target = useDiagramStore.getState().diagram.nodes.find(
+        (node) =>
+          node.id !== connectionPreview.fromId &&
+          pointInRect(world, getNodeBounds(node)),
+      );
+      if (target) {
+        useDiagramStore.getState().addEdge({
+          from: connectionPreview.fromId,
+          to: target.id,
+        });
+      }
+      setConnectionPreview(null);
+      setPendingConnection(null);
+    }
   };
 
   const bounds = useMemo(() => {
@@ -495,6 +589,11 @@ export function Canvas() {
   const nodeCursor =
     tool === "select" ? "move" : tool === "eraser" ? "pointer" : "default";
 
+  const connectionPreviewEndpoints = getConnectionPreview(
+    diagram.nodes,
+    connectionPreview,
+  );
+
   return (
     <div
       ref={containerRef}
@@ -530,7 +629,26 @@ export function Canvas() {
             fill="url(#canvas-grid)"
           />
 
-          <EdgesLayer nodes={diagram.nodes} edges={diagram.edges} />
+          <EdgesLayer
+            nodes={diagram.nodes}
+            edges={diagram.edges}
+            selectedEdgeIds={selectedEdgeIds}
+            onSelectEdge={handleSelectEdge}
+            onCycleCardinality={handleCycleCardinality}
+          />
+
+          {connectionPreviewEndpoints && (
+            <line
+              x1={connectionPreviewEndpoints.start.x}
+              y1={connectionPreviewEndpoints.start.y}
+              x2={connectionPreviewEndpoints.end.x}
+              y2={connectionPreviewEndpoints.end.y}
+              stroke="var(--color-accent)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              pointerEvents="none"
+            />
+          )}
 
           {diagram.nodes.map((node) => (
             <NodeShape
@@ -539,11 +657,13 @@ export function Canvas() {
               selected={selectedIds.includes(node.id)}
               pending={pendingConnection === node.id}
               cursor={nodeCursor}
+              connectionHandles={tool === "connector"}
               onPointerDown={handleNodePointerDown(node)}
               onDoubleClick={handleNodeDoubleClick(node)}
               onResizeStart={(handle, event) =>
                 handleResizeStart(node, handle, event)
               }
+              onConnectStart={(event) => handleConnectStart(node, event)}
             />
           ))}
 
