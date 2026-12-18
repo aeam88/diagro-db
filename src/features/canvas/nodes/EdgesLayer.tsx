@@ -128,16 +128,20 @@ export function EdgesLayer({
               }}
             />
 
-            <CardinalityBadge
-              position={fromLabel}
-              value={edge.fromCardinality}
-              onCycle={() => onCycleCardinality(edge.id, "from")}
-            />
-            <CardinalityBadge
-              position={toLabel}
-              value={edge.toCardinality}
-              onCycle={() => onCycleCardinality(edge.id, "to")}
-            />
+            {edge.variant !== "attribute" && (
+              <>
+                <CardinalityBadge
+                  position={fromLabel}
+                  value={edge.fromCardinality}
+                  onCycle={() => onCycleCardinality(edge.id, "from")}
+                />
+                <CardinalityBadge
+                  position={toLabel}
+                  value={edge.toCardinality}
+                  onCycle={() => onCycleCardinality(edge.id, "to")}
+                />
+              </>
+            )}
 
             {edge.label && (
               <g

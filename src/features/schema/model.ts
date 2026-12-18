@@ -38,7 +38,14 @@ export interface SchemaRelation {
   toAttribute?: string;
 }
 
+export interface SchemaEnum {
+  id: string;
+  name: string;
+  values: string[];
+}
+
 export interface SchemaModel {
   entities: SchemaEntity[];
   relations: SchemaRelation[];
+  enums: SchemaEnum[];
 }

@@ -371,38 +371,46 @@ function EdgeProperties({
         {fromName} → {toName}
       </p>
 
-      <SelectField
-        label={`Cardinalidad en ${fromName}`}
-        value={edge.fromCardinality ?? ""}
-        options={[{ value: "", label: "—" }, ...CARDINALITY_OPTIONS]}
-        onChange={(value) =>
-          updateEdge(edge.id, {
-            fromCardinality: (value || undefined) as Cardinality | undefined,
-          })
-        }
-      />
+      {edge.variant === "attribute" ? (
+        <p className="text-xs text-muted">
+          Conexión entre una entidad y sus atributos.
+        </p>
+      ) : (
+        <>
+          <SelectField
+            label={`Cardinalidad en ${fromName}`}
+            value={edge.fromCardinality ?? ""}
+            options={[{ value: "", label: "—" }, ...CARDINALITY_OPTIONS]}
+            onChange={(value) =>
+              updateEdge(edge.id, {
+                fromCardinality: (value || undefined) as Cardinality | undefined,
+              })
+            }
+          />
 
-      <SelectField
-        label={`Cardinalidad en ${toName}`}
-        value={edge.toCardinality ?? ""}
-        options={[{ value: "", label: "—" }, ...CARDINALITY_OPTIONS]}
-        onChange={(value) =>
-          updateEdge(edge.id, {
-            toCardinality: (value || undefined) as Cardinality | undefined,
-          })
-        }
-      />
+          <SelectField
+            label={`Cardinalidad en ${toName}`}
+            value={edge.toCardinality ?? ""}
+            options={[{ value: "", label: "—" }, ...CARDINALITY_OPTIONS]}
+            onChange={(value) =>
+              updateEdge(edge.id, {
+                toCardinality: (value || undefined) as Cardinality | undefined,
+              })
+            }
+          />
 
-      <Field label="Etiqueta">
-        <input
-          value={edge.label ?? ""}
-          placeholder="relación"
-          onChange={(event) =>
-            updateEdge(edge.id, { label: event.target.value })
-          }
-          className={inputClass}
-        />
-      </Field>
+          <Field label="Etiqueta">
+            <input
+              value={edge.label ?? ""}
+              placeholder="relación"
+              onChange={(event) =>
+                updateEdge(edge.id, { label: event.target.value })
+              }
+              className={inputClass}
+            />
+          </Field>
+        </>
+      )}
 
       <SelectField
         label="Estilo de línea"
