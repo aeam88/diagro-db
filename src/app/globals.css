@@ -1,26 +1,50 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Superficies */
+  --color-background: #09090b;
+  --color-surface: #0f0f12;
+  --color-raised: #16161a;
+  --color-overlay: #1c1c21;
+
+  /* Bordes */
+  --color-line: #232329;
+  --color-line-strong: #2e2e36;
+
+  /* Texto */
+  --color-foreground: #f4f4f5;
+  --color-muted: #a1a1aa;
+  --color-faint: #6b6b74;
+
+  /* Acento */
+  --color-accent: #5b6cff;
+  --color-accent-hover: #4a5af0;
+  --color-accent-soft: rgb(91 108 255 / 0.14);
+
+  /* Tipografía y forma */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
+  --radius-panel: 14px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Grilla de puntos que usará el canvas (Fase 1). */
+.bg-grid-dots {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+::selection {
+  background: var(--color-accent-soft);
 }
