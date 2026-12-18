@@ -7,22 +7,64 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+
 import { Logo } from "@/components/Logo";
-import { getNodeBounds } from "@/features/diagrams/model";
+import {
+  getNodeBounds,
+  type DiagramNode,
+  type NodeKind,
+} from "@/features/diagrams/model";
 import { cn } from "@/lib/utils";
 
 import {
   fitCamera,
   getVisibleWorldRect,
+  screenToWorld,
+  worldToScreen,
   zoomAt,
   type Camera,
   type Point,
 } from "./camera";
+import { PropertiesPanel } from "./components/PropertiesPanel";
+import { Toolbar } from "./components/Toolbar";
+import { useCanvasKeyboard } from "./hooks/useCanvasKeyboard";
 import { useElementSize } from "./hooks/useElementSize";
+import { EdgesLayer } from "./nodes/EdgesLayer";
+import { NodeShape, type ResizeHandle } from "./nodes/NodeShape";
+import { snapToGrid } from "./geometry";
+import { isNodeTool } from "./tools";
 import { useDiagramStore } from "./store";
 import { ZoomControls } from "./ZoomControls";
 
 const GRID_SIZE = 24;
+const MIN_WIDTH = 40;
+const MIN_HEIGHT = 24;
+
+interface MoveState {
+  ids: string[];
+  start: Point;
+  originals: Map<string, { x: number; y: number }>;
+}
+
+interface ResizeState {
+  id: string;
+  handle: ResizeHandle;
+  start: Point;
+  original: { x: number; y: number; width: number; height: number };
+}
+
+interface MarqueeState {
+  start: Point;
+  current: Point;
+  additive: boolean;
+}
+
+interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -33,15 +75,67 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
+function normalizeRect(a: Point, b: Point): Rect {
+  return {
+    left: Math.min(a.x, b.x),
+    top: Math.min(a.y, b.y),
+    right: Math.max(a.x, b.x),
+    bottom: Math.max(a.y, b.y),
+  };
+}
+
+function intersects(a: Rect, b: Rect): boolean {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function resizeNode(
+  original: { x: number; y: number; width: number; height: number },
+  handle: ResizeHandle,
+  dx: number,
+  dy: number,
+) {
+  const left = original.x - original.width / 2;
+  const top = original.y - original.height / 2;
+  const right = original.x + original.width / 2;
+  const bottom = original.y + original.height / 2;
+
+  const newLeft = handle.includes("w")
+    ? Math.min(left + dx, right - MIN_WIDTH)
+    : left;
+  const newRight = handle.includes("e")
+    ? Math.max(right + dx, left + MIN_WIDTH)
+    : right;
+  const newTop = handle.includes("n")
+    ? Math.min(top + dy, bottom - MIN_HEIGHT)
+    : top;
+  const newBottom = handle.includes("s")
+    ? Math.max(bottom + dy, top + MIN_HEIGHT)
+    : bottom;
+
+  return {
+    x: (newLeft + newRight) / 2,
+    y: (newTop + newBottom) / 2,
+    width: newRight - newLeft,
+    height: newBottom - newTop,
+  };
+}
+
 export function Canvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(containerRef);
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [spacePressed, setSpacePressed] = useState(false);
   const [panning, setPanning] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [pendingConnection, setPendingConnection] = useState<string | null>(null);
+  const [marquee, setMarquee] = useState<MarqueeState | null>(null);
 
   const diagram = useDiagramStore((state) => state.diagram);
   const tool = useDiagramStore((state) => state.tool);
+  const selectedIds = useDiagramStore((state) => state.selectedIds);
+
+  useCanvasKeyboard();
 
   // Rueda: Ctrl/Cmd hace zoom al cursor; sin modificadores, desplaza.
   useEffect(() => {
@@ -92,54 +186,246 @@ export function Canvas() {
     };
   }, []);
 
+  // Escape cancela la edición y la conexión pendiente.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setEditingId(null);
+      setPendingConnection(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const panRef = useRef<{
     pointerId: number;
     start: Point;
     camera: Camera;
   } | null>(null);
+  const moveRef = useRef<MoveState | null>(null);
+  const resizeRef = useRef<ResizeState | null>(null);
+  const marqueeRef = useRef<MarqueeState | null>(null);
 
-  const pointerPosition = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ): Point => {
+  const pointerPosition = (clientX: number, clientY: number): Point => {
     const rect = containerRef.current?.getBoundingClientRect();
     return {
-      x: event.clientX - (rect?.left ?? 0),
-      y: event.clientY - (rect?.top ?? 0),
+      x: clientX - (rect?.left ?? 0),
+      y: clientY - (rect?.top ?? 0),
     };
   };
+
+  const placeNode = (kind: NodeKind, point: Point) => {
+    const state = useDiagramStore.getState();
+    const id = state.addNode({
+      kind,
+      x: snapToGrid(point.x),
+      y: snapToGrid(point.y),
+    });
+    state.setSelectedIds([id]);
+  };
+
+  const handleConnectorClick = (id: string) => {
+    if (!pendingConnection) {
+      setPendingConnection(id);
+      return;
+    }
+    if (pendingConnection === id) {
+      setPendingConnection(null);
+      return;
+    }
+    useDiagramStore.getState().addEdge({ from: pendingConnection, to: id });
+    setPendingConnection(null);
+  };
+
+  const handleNodePointerDown =
+    (node: DiagramNode) => (event: ReactPointerEvent<SVGGElement>) => {
+      event.stopPropagation();
+      const state = useDiagramStore.getState();
+
+      if (state.tool === "eraser") {
+        state.deleteNodes([node.id]);
+        return;
+      }
+      if (state.tool === "connector") {
+        handleConnectorClick(node.id);
+        return;
+      }
+      // Con herramientas de forma también se puede seleccionar y arrastrar
+      // elementos existentes; colocar solo ocurre al pulsar el vacío.
+      if (state.tool !== "select" && !isNodeTool(state.tool)) return;
+
+      const selected = state.selectedIds;
+      let next: string[];
+      if (event.shiftKey) {
+        next = selected.includes(node.id)
+          ? selected.filter((selectedId) => selectedId !== node.id)
+          : [...selected, node.id];
+      } else if (!selected.includes(node.id)) {
+        next = [node.id];
+      } else {
+        next = selected;
+      }
+      state.setSelectedIds(next);
+
+      const world = screenToWorld(
+        camera,
+        pointerPosition(event.clientX, event.clientY),
+      );
+      const originals = new Map<string, { x: number; y: number }>();
+      next.forEach((id) => {
+        const found = state.diagram.nodes.find((item) => item.id === id);
+        if (found) originals.set(id, { x: found.x, y: found.y });
+      });
+      moveRef.current = { ids: next, start: world, originals };
+    };
+
+  const handleNodeDoubleClick =
+    (node: DiagramNode) => (event: ReactPointerEvent<SVGGElement>) => {
+      event.stopPropagation();
+      if (useDiagramStore.getState().tool !== "select") return;
+      setEditingId(node.id);
+      setDraft(node.label);
+    };
+
+  const handleResizeStart =
+    (node: DiagramNode, handle: ResizeHandle, event: ReactPointerEvent<SVGGElement>) => {
+      event.stopPropagation();
+      const world = screenToWorld(
+        camera,
+        pointerPosition(event.clientX, event.clientY),
+      );
+      resizeRef.current = {
+        id: node.id,
+        handle,
+        start: world,
+        original: {
+          x: node.x,
+          y: node.y,
+          width: node.width,
+          height: node.height,
+        },
+      };
+    };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button === 2) return;
 
-    const panRequested = event.button === 1 || spacePressed || tool === "pan";
-    if (!panRequested) return;
-
-    event.preventDefault();
-    containerRef.current?.setPointerCapture(event.pointerId);
-    panRef.current = {
-      pointerId: event.pointerId,
-      start: pointerPosition(event),
+    const state = useDiagramStore.getState();
+    const world = screenToWorld(
       camera,
+      pointerPosition(event.clientX, event.clientY),
+    );
+
+    const panRequested =
+      event.button === 1 || spacePressed || state.tool === "pan";
+    if (panRequested) {
+      event.preventDefault();
+      containerRef.current?.setPointerCapture(event.pointerId);
+      panRef.current = {
+        pointerId: event.pointerId,
+        start: pointerPosition(event.clientX, event.clientY),
+        camera,
+      };
+      setPanning(true);
+      return;
+    }
+
+    if (isNodeTool(state.tool)) {
+      placeNode(state.tool, world);
+      return;
+    }
+
+    if (state.tool === "connector") {
+      setPendingConnection(null);
+      return;
+    }
+
+    if (state.tool === "eraser") return;
+
+    // Herramienta selección sobre el vacío: inicia un marquee.
+    const marqueeState: MarqueeState = {
+      start: world,
+      current: world,
+      additive: event.shiftKey,
     };
-    setPanning(true);
+    marqueeRef.current = marqueeState;
+    setMarquee(marqueeState);
+    if (!event.shiftKey) state.setSelectedIds([]);
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const pan = panRef.current;
-    if (!pan || pan.pointerId !== event.pointerId) return;
+    const position = pointerPosition(event.clientX, event.clientY);
 
-    const position = pointerPosition(event);
-    setCamera({
-      ...pan.camera,
-      x: pan.camera.x + (position.x - pan.start.x),
-      y: pan.camera.y + (position.y - pan.start.y),
-    });
+    if (panRef.current) {
+      const pan = panRef.current;
+      setCamera({
+        ...pan.camera,
+        x: pan.camera.x + (position.x - pan.start.x),
+        y: pan.camera.y + (position.y - pan.start.y),
+      });
+      return;
+    }
+
+    if (moveRef.current) {
+      const world = screenToWorld(camera, position);
+      const { ids, start, originals } = moveRef.current;
+      const dx = world.x - start.x;
+      const dy = world.y - start.y;
+      const state = useDiagramStore.getState();
+      ids.forEach((id) => {
+        const original = originals.get(id);
+        if (original) {
+          state.updateNode(id, { x: original.x + dx, y: original.y + dy });
+        }
+      });
+      return;
+    }
+
+    if (resizeRef.current) {
+      const world = screenToWorld(camera, position);
+      const { id, handle, start, original } = resizeRef.current;
+      const next = resizeNode(
+        original,
+        handle,
+        world.x - start.x,
+        world.y - start.y,
+      );
+      useDiagramStore.getState().updateNode(id, next);
+      return;
+    }
+
+    if (marqueeRef.current) {
+      const next: MarqueeState = {
+        ...marqueeRef.current,
+        current: screenToWorld(camera, position),
+      };
+      marqueeRef.current = next;
+      setMarquee(next);
+
+      const rect = normalizeRect(next.start, next.current);
+      const ids = useDiagramStore.getState().diagram.nodes
+        .filter((node) => intersects(getNodeBounds(node), rect))
+        .map((node) => node.id);
+      const state = useDiagramStore.getState();
+      state.setSelectedIds(
+        next.additive
+          ? Array.from(new Set([...state.selectedIds, ...ids]))
+          : ids,
+      );
+    }
   };
 
-  const endPan = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (panRef.current?.pointerId !== event.pointerId) return;
-    panRef.current = null;
-    setPanning(false);
+  const endGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (panRef.current?.pointerId === event.pointerId) {
+      panRef.current = null;
+      setPanning(false);
+    }
+    moveRef.current = null;
+    resizeRef.current = null;
+    if (marqueeRef.current) {
+      marqueeRef.current = null;
+      setMarquee(null);
+    }
   };
 
   const bounds = useMemo(() => {
@@ -180,11 +466,34 @@ export function Canvas() {
   const gridBottom =
     Math.ceil((worldRect.top + worldRect.height) / GRID_SIZE) * GRID_SIZE;
 
+  const editingNode = editingId
+    ? diagram.nodes.find((node) => node.id === editingId) ?? null
+    : null;
+  const editingScreen = editingNode
+    ? worldToScreen(camera, editingNode)
+    : null;
+
+  const commitEdit = () => {
+    if (editingNode && draft.trim()) {
+      useDiagramStore.getState().updateNode(editingNode.id, {
+        label: draft.trim(),
+      });
+    }
+    setEditingId(null);
+  };
+
   const cursor = panning
     ? "cursor-grabbing"
     : spacePressed || tool === "pan"
       ? "cursor-grab"
-      : "cursor-default";
+      : tool === "select"
+        ? "cursor-default"
+        : tool === "eraser"
+          ? "cursor-cell"
+          : "cursor-crosshair";
+
+  const nodeCursor =
+    tool === "select" ? "move" : tool === "eraser" ? "pointer" : "default";
 
   return (
     <div
@@ -195,8 +504,8 @@ export function Canvas() {
       )}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={endPan}
-      onPointerCancel={endPan}
+      onPointerUp={endGesture}
+      onPointerCancel={endGesture}
       onContextMenu={(event) => event.preventDefault()}
     >
       <svg className="absolute inset-0 h-full w-full">
@@ -220,6 +529,37 @@ export function Canvas() {
             height={gridBottom - gridTop}
             fill="url(#canvas-grid)"
           />
+
+          <EdgesLayer nodes={diagram.nodes} edges={diagram.edges} />
+
+          {diagram.nodes.map((node) => (
+            <NodeShape
+              key={node.id}
+              node={node}
+              selected={selectedIds.includes(node.id)}
+              pending={pendingConnection === node.id}
+              cursor={nodeCursor}
+              onPointerDown={handleNodePointerDown(node)}
+              onDoubleClick={handleNodeDoubleClick(node)}
+              onResizeStart={(handle, event) =>
+                handleResizeStart(node, handle, event)
+              }
+            />
+          ))}
+
+          {marquee && (
+            <rect
+              x={Math.min(marquee.start.x, marquee.current.x)}
+              y={Math.min(marquee.start.y, marquee.current.y)}
+              width={Math.abs(marquee.current.x - marquee.start.x)}
+              height={Math.abs(marquee.current.y - marquee.start.y)}
+              fill="var(--color-accent-soft)"
+              stroke="var(--color-accent)"
+              strokeWidth={1}
+              strokeDasharray="4 3"
+              pointerEvents="none"
+            />
+          )}
         </g>
       </svg>
 
@@ -231,11 +571,22 @@ export function Canvas() {
         <Logo />
       </div>
 
+      {/* Avís de conexión pendiente. */}
+      {pendingConnection && (
+        <div className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 rounded-full border border-line bg-raised/80 px-3 py-1.5 text-xs text-muted shadow-lg shadow-black/20 backdrop-blur">
+          Conector: selecciona el elemento destino
+        </div>
+      )}
+
+      <Toolbar />
+      <PropertiesPanel />
+
       {/* Ayuda. */}
-      <div className="absolute bottom-5 left-5 rounded-lg border border-line bg-raised/70 px-3 py-2 text-xs text-muted backdrop-blur">
+      <div className="pointer-events-none absolute bottom-5 left-5 rounded-lg border border-line bg-raised/70 px-3 py-2 text-xs text-muted backdrop-blur">
         <span className="font-medium text-foreground">Espacio</span> + arrastrar
         para mover · <span className="font-medium text-foreground">Ctrl</span> +
-        rueda para zoom
+        rueda para zoom · <span className="font-medium text-foreground">Doble clic</span>{" "}
+        para renombrar
       </div>
 
       <ZoomControls
@@ -245,6 +596,36 @@ export function Canvas() {
         onReset={resetZoom}
         onFit={fitToContent}
       />
+
+      {/* Editor de etiqueta inline. */}
+      {editingNode && editingScreen && (
+        <input
+          autoFocus
+          value={draft}
+          onPointerDown={(event) => event.stopPropagation()}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commitEdit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitEdit();
+            }
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setEditingId(null);
+            }
+          }}
+          style={{
+            position: "absolute",
+            left: editingScreen.x,
+            top: editingScreen.y,
+            transform: "translate(-50%, -50%)",
+            width: Math.max(120, editingNode.width * camera.zoom),
+            fontSize: Math.max(12, 14 * camera.zoom),
+          }}
+          className="bg-surface text-foreground z-10 rounded-md border border-accent px-2 py-1 text-center shadow-lg outline-none"
+        />
+      )}
     </div>
   );
 }

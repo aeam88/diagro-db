@@ -41,7 +41,10 @@ export function ZoomControls({
   onFit,
 }: ZoomControlsProps) {
   return (
-    <div className="absolute right-5 bottom-5 flex items-center gap-1 rounded-xl border border-line bg-raised/80 p-1 shadow-lg shadow-black/30 backdrop-blur">
+    <div
+      className="absolute right-5 bottom-5 flex items-center gap-1 rounded-xl border border-line bg-raised/80 p-1 shadow-lg shadow-black/30 backdrop-blur"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <ControlButton label="Reducir zoom" onClick={onZoomOut}>
         <Minus className="h-4 w-4" />
       </ControlButton>
