@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Loader2 } from "lucide-react";
 
 import { useDiagramStore } from "../store";
 import { useSaveStore } from "../saveStore";
 
-/** Indicador de autoguardado con debounce. */
+/** Indicador de autoguardado con debounce y estado de guardado en la nube. */
 export function SaveIndicator() {
   const diagram = useDiagramStore((state) => state.diagram);
   const status = useSaveStore((state) => state.status);
@@ -26,10 +26,16 @@ export function SaveIndicator() {
     >
       {status === "saving" ? (
         <Loader2 className="h-3 w-3 animate-spin" />
+      ) : status === "error" ? (
+        <AlertCircle className="h-3 w-3 text-red-400" />
       ) : (
         <Check className="h-3 w-3" />
       )}
-      {status === "saving" ? "Guardando…" : "Guardado"}
+      {status === "saving"
+        ? "Guardando…"
+        : status === "error"
+          ? "Error al guardar"
+          : "Guardado"}
     </div>
   );
 }

@@ -3,9 +3,10 @@
 import { CloudUpload, Download, type LucideIcon } from "lucide-react";
 
 import { AccountMenu } from "@/features/auth/AccountMenu";
-import { INTENT_MESSAGES, type AuthIntent } from "@/features/auth/intent";
+import { INTENT_MESSAGES } from "@/features/auth/intent";
 import { useNoticeStore } from "@/features/auth/noticeStore";
 import { useRequireAuth } from "@/features/auth/useRequireAuth";
+import { saveCurrentDiagram } from "@/features/cloud/saveDiagram";
 
 function ActionButton({
   label,
@@ -30,31 +31,31 @@ function ActionButton({
 }
 
 /**
- * Acciones de nivel documento. Guardado en la nube y exportación están
- * protegidos con login contextual; hasta que lleguen las Fases 6 y 8 solo
- * muestran el aviso correspondiente.
+ * Acciones de nivel documento. Guardar envía el diagrama a la nube; Exportar
+ * aún muestra el aviso de la Fase 8.
  */
 export function TopBar() {
   const requireAuth = useRequireAuth();
   const showNotice = useNoticeStore((state) => state.show);
 
-  const run = (intent: AuthIntent) => {
-    if (!requireAuth(intent)) return;
-    showNotice(INTENT_MESSAGES[intent]);
+  const handleSave = () => {
+    if (!requireAuth("save")) return;
+    void saveCurrentDiagram();
+  };
+
+  const handleExport = () => {
+    if (!requireAuth("export")) return;
+    showNotice(INTENT_MESSAGES.export);
   };
 
   return (
     <div className="absolute top-5 right-5 z-10 flex items-center gap-2">
       <div className="flex items-center gap-1 rounded-full border border-line bg-raised/80 p-1 shadow-lg shadow-black/30 backdrop-blur">
-        <ActionButton
-          label="Guardar"
-          icon={CloudUpload}
-          onClick={() => run("save")}
-        />
+        <ActionButton label="Guardar" icon={CloudUpload} onClick={handleSave} />
         <ActionButton
           label="Exportar"
           icon={Download}
-          onClick={() => run("export")}
+          onClick={handleExport}
         />
       </div>
 
