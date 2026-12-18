@@ -49,6 +49,7 @@ export interface UpdateDiagramInput {
   name?: string;
   nodes?: Diagram["nodes"];
   edges?: Diagram["edges"];
+  isPublic?: boolean;
   expectedUpdatedAt?: string;
 }
 

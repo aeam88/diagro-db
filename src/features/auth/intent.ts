@@ -1,7 +1,3 @@
-/**
- * Acciones que requieren cuenta. Se guardan en la URL para poder pedir
- * autenticación y volver a ellas después del login/registro.
- */
 export const AUTH_INTENTS = ["save", "export"] as const;
 
 export type AuthIntent = (typeof AUTH_INTENTS)[number];
@@ -20,7 +16,6 @@ export function parseIntent(
   return first && isAuthIntent(first) ? first : null;
 }
 
-/** Solo permite rutas relativas propias (evita redirects abiertos). */
 export function sanitizeNext(next: string | string[] | undefined): string {
   const value = Array.isArray(next) ? next[0] : next;
   if (!value || typeof value !== "string") return "/";

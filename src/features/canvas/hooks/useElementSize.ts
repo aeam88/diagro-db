@@ -11,10 +11,6 @@ import type { Size } from "../camera";
 
 const EMPTY_SIZE: Size = { width: 0, height: 0 };
 
-/**
- * Mide un elemento con ResizeObserver sin usar setState en efectos,
- * siguiendo el patrón recomendado de useSyncExternalStore.
- */
 export function useElementSize(
   ref: RefObject<HTMLElement | null>,
 ): Size {

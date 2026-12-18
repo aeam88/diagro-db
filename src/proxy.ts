@@ -2,11 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { isAuthIntent } from "@/features/auth/intent";
 
-/**
- * Rutas que solo son útiles con cuenta (Fase 6 en adelante). El proxy hace
- * una comprobación optimista con la cookie de sesión; la autorización real
- * se verifica en cada ruta/controlador con la base de datos.
- */
 const PROTECTED_PREFIXES = ["/dashboard", "/diagram"];
 const AUTH_ROUTES = ["/login", "/register"];
 
@@ -20,7 +15,6 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** Solo permite rutas relativas propias (evita redirects abiertos). */
 function sanitizeNext(value: string | null): string {
   if (!value) return "/";
   if (!value.startsWith("/") || value.startsWith("//")) return "/";

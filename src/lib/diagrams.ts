@@ -9,18 +9,18 @@ import type {
   NodeKind,
 } from "@/features/diagrams/model";
 
-/** Fila de `diagram` tal como la devuelve Prisma. */
 export interface DiagramRow {
   id: string;
   name: string;
   nodes: Prisma.JsonValue;
   edges: Prisma.JsonValue;
   userId: string;
+  isPublic: boolean;
+  shareId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** Serializa una fila a el modelo de documento que usa el cliente. */
 export function toDiagramDTO(row: DiagramRow): Diagram {
   return {
     id: row.id,
@@ -29,6 +29,8 @@ export function toDiagramDTO(row: DiagramRow): Diagram {
     edges: row.edges as unknown as DiagramEdge[],
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    isPublic: row.isPublic,
+    shareId: row.shareId,
   };
 }
 
@@ -114,10 +116,10 @@ export interface DiagramPatchBody {
   name?: string;
   nodes?: DiagramNode[];
   edges?: DiagramEdge[];
+  isPublic?: boolean;
   expectedUpdatedAt?: string;
 }
 
-/** Valida el cuerpo de un PATCH. Devuelve `null` si no es válido. */
 export function parseDiagramPatch(value: unknown): DiagramPatchBody | null {
   if (!value || typeof value !== "object") return null;
   const body = value as Record<string, unknown>;
@@ -138,6 +140,11 @@ export function parseDiagramPatch(value: unknown): DiagramPatchBody | null {
   if ("edges" in body) {
     if (!isDiagramEdgeList(body.edges)) return null;
     patch.edges = body.edges;
+  }
+
+  if ("isPublic" in body) {
+    if (typeof body.isPublic !== "boolean") return null;
+    patch.isPublic = body.isPublic;
   }
 
   if ("expectedUpdatedAt" in body) {

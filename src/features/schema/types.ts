@@ -1,29 +1,15 @@
-/**
- * Catálogo de tipos común del diagrama y mapeos por ORM.
- *
- * Los atributos del diagrama guardan el tipo tal como lo escribió el usuario
- * o como lo encontró el importador. Aquí se normalizan y se traducen a los
- * scalars de Prisma y a las funciones de columna de Drizzle (PostgreSQL).
- */
-
 import type { SchemaEnum } from "./model";
 
 export interface DrizzleColumnSpec {
-  /** Función de columna o variable de enum (`text`, `integer`, `roleEnum`…). */
   fn: string;
-  /** Opciones extra: `{ length: 255 }`, `{ precision: 10, scale: 2 }`… */
   args?: string;
-  /** Tipo de lista (`.array()` en Drizzle). */
   array: boolean;
-  /** Nombre del enum definido en el modelo, si el tipo lo referencia. */
   enum?: string;
-  /** Tipo no reconocido: se degrada a `text` en Drizzle. */
   unsupported?: string;
 }
 
 interface RawType {
   base: string;
-  /** Nombre original sin parámetros, conservando mayúsculas. */
   original: string;
   params: string[];
   array: boolean;
@@ -92,7 +78,6 @@ const PRISMA_TYPES: Record<string, string> = {
   blob: "Bytes",
 };
 
-/** Traduce un tipo del diagrama a un scalar de Prisma. */
 export function prismaType(raw: string, enums: SchemaEnum[]): string {
   const enumMatch = findEnum(raw, enums);
   const { array } = parseRawType(raw);
@@ -184,7 +169,6 @@ const DRIZZLE_TYPES: Record<string, DrizzleMapping> = {
   blob: { fn: "bytea" },
 };
 
-/** Traduce un tipo del diagrama a una función de columna de Drizzle. */
 export function drizzleColumnType(raw: string, enums: SchemaEnum[]): DrizzleColumnSpec {
   const { base, params, array } = parseRawType(raw);
 

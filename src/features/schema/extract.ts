@@ -1,13 +1,3 @@
-/**
- * Convierte el diagrama del lienzo en el modelo intermedio que consumen los
- * generadores de Prisma y Drizzle.
- *
- * Reconoce tanto los diagramas importados (que usan `variant` en las aristas)
- * como los dibujados a mano: una arista entre una entidad y un atributo es una
- * conexión de atributo, y cualquier otra arista entre entidades o que pase por
- * un rombo es una relación.
- */
-
 import type { Cardinality, Diagram, DiagramNode } from "@/features/diagrams/model";
 
 import type {
@@ -81,7 +71,6 @@ function makeRelation(
   };
 }
 
-/** Extrae enums de nodos de texto con la forma `enum Nombre { A, B }`. */
 function extractEnums(diagram: Diagram): SchemaEnum[] {
   const enums: SchemaEnum[] = [];
   const seen = new Set<string>();
@@ -113,7 +102,6 @@ export function extractSchema(diagram: Diagram): ExtractResult {
   const warnings: string[] = [];
   const nodesById = new Map(diagram.nodes.map((node) => [node.id, node]));
 
-  // 1. Entidades: primer pase para poder adjuntar atributos después.
   const entities = diagram.nodes
     .filter(isEntity)
     .map((node) => ({
@@ -125,7 +113,6 @@ export function extractSchema(diagram: Diagram): ExtractResult {
 
   const entityById = new Map(entities.map((entity) => [entity.id, entity]));
 
-  // 2. Atributos: arista con variante `attribute` o arista entidad ↔ atributo.
   const attributeParent = new Map<string, string>();
   for (const edge of diagram.edges) {
     const from = nodesById.get(edge.from);
@@ -163,8 +150,6 @@ export function extractSchema(diagram: Diagram): ExtractResult {
     });
   }
 
-  // 3. Relaciones con rombo: dos extremos entidad y las cardinalidades de sus
-  // aristas. Las aristas usadas se marcan para no repetirlas después.
   const relations: SchemaRelation[] = [];
   const handledEdges = new Set<string>();
 
@@ -196,7 +181,6 @@ export function extractSchema(diagram: Diagram): ExtractResult {
     relations.push(makeRelation(node.id, node.label, endpoints[0], endpoints[1]));
   }
 
-  // 4. Aristas directas entre entidades (sin rombo): relación implícita.
   for (const edge of diagram.edges) {
     if (handledEdges.has(edge.id) || edge.variant === "attribute") continue;
 

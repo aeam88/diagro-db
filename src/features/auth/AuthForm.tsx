@@ -13,9 +13,7 @@ type Mode = "login" | "register";
 
 interface AuthFormProps {
   mode: Mode;
-  /** URL relativa a la que volver tras autenticarse. */
   callbackURL: string;
-  /** Enlace a la otra página (login ↔ registro). */
   swapHref: string;
 }
 

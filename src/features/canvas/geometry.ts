@@ -5,10 +5,124 @@ import type { Bounds, Point } from "./camera";
 export const SNAP_SIZE = 24;
 
 export function snapToGrid(value: number, size: number = SNAP_SIZE): number {
-  return Math.round(value / size) * size;
+  const snapped = Math.round(value / size) * size;
+  return snapped === 0 ? 0 : snapped;
 }
 
-/** Límites que envuelven todos los nodos (o null si no hay). */
+export interface SnapResult {
+  bounds: Bounds;
+  vertical: number[];
+  horizontal: number[];
+}
+
+function snapEdge(
+  value: number,
+  candidates: number[],
+  threshold: number,
+): { offset: number; guide: number } | null {
+  let best: { offset: number; guide: number } | null = null;
+
+  for (const candidate of candidates) {
+    const offset = candidate - value;
+    const distance = Math.abs(offset);
+    if (distance > threshold) continue;
+    if (!best || distance < Math.abs(best.offset)) {
+      best = { offset, guide: candidate };
+    }
+  }
+
+  return best;
+}
+
+export function snapBoundsToGuides(
+  bounds: Bounds,
+  others: DiagramNode[],
+  grid: number = SNAP_SIZE,
+  threshold = 8,
+): SnapResult {
+  const vertical: number[] = [];
+  const horizontal: number[] = [];
+
+  const centerX = (bounds.left + bounds.right) / 2;
+  const centerY = (bounds.top + bounds.bottom) / 2;
+
+  const xCandidates = {
+    left: others.map((node) => getNodeBounds(node).left),
+    center: others.map((node) => node.x),
+    right: others.map((node) => getNodeBounds(node).right),
+  };
+  const yCandidates = {
+    top: others.map((node) => getNodeBounds(node).top),
+    center: others.map((node) => node.y),
+    bottom: others.map((node) => getNodeBounds(node).bottom),
+  };
+
+  const xEdges = [
+    { key: "left" as const, value: bounds.left, candidates: [...xCandidates.left, snapToGrid(bounds.left, grid)] },
+    { key: "center" as const, value: centerX, candidates: [...xCandidates.center, snapToGrid(centerX, grid)] },
+    { key: "right" as const, value: bounds.right, candidates: [...xCandidates.right, snapToGrid(bounds.right, grid)] },
+  ];
+  const yEdges = [
+    { key: "top" as const, value: bounds.top, candidates: [...yCandidates.top, snapToGrid(bounds.top, grid)] },
+    { key: "center" as const, value: centerY, candidates: [...yCandidates.center, snapToGrid(centerY, grid)] },
+    { key: "bottom" as const, value: bounds.bottom, candidates: [...yCandidates.bottom, snapToGrid(bounds.bottom, grid)] },
+  ];
+
+  let shiftX = 0;
+  let bestX: { offset: number; guide: number } | null = null;
+  for (const edge of xEdges) {
+    const snapped = snapEdge(edge.value, edge.candidates, threshold);
+    if (snapped && (!bestX || Math.abs(snapped.offset) < Math.abs(bestX.offset))) {
+      bestX = snapped;
+    }
+  }
+  if (bestX) {
+    shiftX = bestX.offset;
+    vertical.push(bestX.guide);
+  }
+
+  let shiftY = 0;
+  let bestY: { offset: number; guide: number } | null = null;
+  for (const edge of yEdges) {
+    const snapped = snapEdge(edge.value, edge.candidates, threshold);
+    if (snapped && (!bestY || Math.abs(snapped.offset) < Math.abs(bestY.offset))) {
+      bestY = snapped;
+    }
+  }
+  if (bestY) {
+    shiftY = bestY.offset;
+    horizontal.push(bestY.guide);
+  }
+
+  return {
+    bounds: {
+      left: bounds.left + shiftX,
+      top: bounds.top + shiftY,
+      right: bounds.right + shiftX,
+      bottom: bounds.bottom + shiftY,
+    },
+    vertical,
+    horizontal,
+  };
+}
+
+export function snapBoundsToGrid(
+  bounds: Bounds,
+  grid: number = SNAP_SIZE,
+  minWidth = 40,
+  minHeight = 24,
+): Bounds {
+  const left = snapToGrid(bounds.left, grid);
+  let right = snapToGrid(bounds.right, grid);
+  const top = snapToGrid(bounds.top, grid);
+  let bottom = snapToGrid(bounds.bottom, grid);
+
+  if (right - left < minWidth) right = left + minWidth;
+  if (bottom - top < minHeight) bottom = top + minHeight;
+
+  return { left, top, right, bottom };
+}
+
 export function nodesBounds(nodes: DiagramNode[]): Bounds | null {
   if (nodes.length === 0) return null;
 
@@ -21,10 +135,6 @@ export function nodesBounds(nodes: DiagramNode[]): Bounds | null {
   };
 }
 
-/**
- * Punto donde el segmento que va de `origin` a `target` cruza el borde
- * del rectángulo `bounds`. Se usa para unir formas de borde a borde.
- */
 export function lineRectIntersection(
   origin: Point,
   target: Point,
@@ -74,15 +184,10 @@ function sideMidpoint(bounds: Bounds, side: Side): Point {
   }
 }
 
-/**
- * Ruta ortogonal (escalada) entre dos nodos, de borde a borde.
- * Se recalcula en cada render a partir de las posiciones actuales.
- */
 export function routeEdge(from: DiagramNode, to: DiagramNode): Point[] {
   const fromBounds = getNodeBounds(from);
   const toBounds = getNodeBounds(to);
 
-  // Autoconexión: bucle a la derecha.
   if (from.id === to.id) {
     const midY = (fromBounds.top + fromBounds.bottom) / 2;
     return [
@@ -137,7 +242,6 @@ export function pointsToPath(points: Point[]): string {
     .join(" ");
 }
 
-/** Punto medio de una polilínea (para la etiqueta de la relación). */
 export function polylineMidpoint(points: Point[]): Point {
   if (points.length === 0) return { x: 0, y: 0 };
   if (points.length === 1) return points[0];
@@ -151,7 +255,6 @@ export function polylineMidpoint(points: Point[]): Point {
   };
 }
 
-/** Desplaza una polilínea una distancia perpendicular (para línea doble). */
 export function offsetPolyline(points: Point[], distance: number): Point[] {
   if (points.length < 2) return points;
 
@@ -175,7 +278,6 @@ export function offsetPolyline(points: Point[], distance: number): Point[] {
   });
 }
 
-/** Posición de una etiqueta de cardinalidad, separada del borde del nodo. */
 export function endpointLabelPosition(
   center: Point,
   endpoint: Point,

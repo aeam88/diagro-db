@@ -85,7 +85,6 @@ function findTopLevelColon(text: string): number {
   return -1;
 }
 
-/** Methods encadenados de una columna: `.notNull()`, `.references(() => ...)`… */
 function parseChain(remainder: string): { name: string; args: string }[] {
   const methods: { name: string; args: string }[] = [];
   let depth = 0;
@@ -279,7 +278,6 @@ function extractDrizzleColumns(
     .filter((item) => Boolean(item.column));
 }
 
-/** Restricciones de tabla de Drizzle (`(t) => [primaryKey(...)]`). */
 function applyTableConstraints(table: TableInfo, thirdArg: string): void {
   for (const call of findCalls(thirdArg, "primaryKey", { depthZeroOnly: false })) {
     for (const column of extractDrizzleColumns(call.args)) {
@@ -325,8 +323,6 @@ function extractReturnedObject(callback: string): string | null {
   const arrow = callback.indexOf("=>");
   if (arrow === -1) return null;
 
-  // Admite tanto la expresión directa `=> ({...})` como el bloque
-  // `=> { return {...}; }`.
   const returned = callback.slice(arrow).match(/return\s*\{/);
   const open = returned
     ? arrow + (returned.index ?? 0) + returned[0].length - 1
@@ -400,7 +396,6 @@ export function parseDrizzleSchema(source: string): SchemaModel {
   const entityIds = new Set(entities.map((entity) => entity.id));
   const candidates: RelationCandidate[] = [];
 
-  // Claves foráneas declaradas en la propia columna.
   for (const table of tables) {
     const from = table.variable || table.name;
     for (const column of table.columns) {
@@ -422,7 +417,6 @@ export function parseDrizzleSchema(source: string): SchemaModel {
     }
   }
 
-  // Declaraciones `relations()`: completan etiquetas y relaciones sin FK.
   for (const call of findCalls(code, "relations")) {
     const args = splitTopLevel(call.args);
     const ownerVariable = args[0]?.trim() ?? "";
@@ -485,7 +479,6 @@ export function parseDrizzleSchema(source: string): SchemaModel {
         );
 
         if (existing) {
-          // La declaración `one` es la más descriptiva: prevalece sobre `many`.
           existing.name = key;
           if (fk && !existing.fromAttribute) existing.fromAttribute = fk.column;
           if (ref && !existing.toAttribute) existing.toAttribute = ref.column;
@@ -513,8 +506,6 @@ export function parseDrizzleSchema(source: string): SchemaModel {
     }
   }
 
-  // Tablas referenciadas definidas en otro archivo: se crean entidades vacías
-  // para no perder la relación.
   for (const candidate of candidates) {
     for (const id of [candidate.from, candidate.to]) {
       if (!entityIds.has(id)) {

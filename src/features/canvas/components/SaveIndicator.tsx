@@ -6,7 +6,6 @@ import { AlertCircle, Check, Loader2 } from "lucide-react";
 import { useDiagramStore } from "../store";
 import { useSaveStore } from "../saveStore";
 
-/** Indicador de autoguardado con debounce y estado de guardado en la nube. */
 export function SaveIndicator() {
   const diagram = useDiagramStore((state) => state.diagram);
   const status = useSaveStore((state) => state.status);

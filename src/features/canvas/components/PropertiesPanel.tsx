@@ -461,7 +461,7 @@ export function PropertiesPanel() {
 
     return (
       <aside
-        className="absolute top-5 right-5 w-64 rounded-xl border border-line bg-raised/80 p-4 shadow-xl shadow-black/30 backdrop-blur"
+        className="absolute top-20 right-5 w-64 rounded-xl border border-line bg-raised/80 p-4 shadow-xl shadow-black/30 backdrop-blur"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
@@ -504,7 +504,7 @@ export function PropertiesPanel() {
 
   return (
     <aside
-      className="absolute top-5 right-5 w-64 rounded-xl border border-line bg-raised/80 p-4 shadow-xl shadow-black/30 backdrop-blur"
+      className="absolute top-20 right-5 w-64 rounded-xl border border-line bg-raised/80 p-4 shadow-xl shadow-black/30 backdrop-blur"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="mb-3 flex items-center justify-between">

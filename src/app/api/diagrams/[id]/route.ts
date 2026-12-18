@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { nanoid } from "nanoid";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 import {
@@ -69,6 +70,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     name?: string;
     nodes?: Prisma.InputJsonValue;
     edges?: Prisma.InputJsonValue;
+    isPublic?: boolean;
+    shareId?: string | null;
   } = {};
 
   if (patch.name !== undefined) data.name = patch.name;
@@ -77,6 +80,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   }
   if (patch.edges !== undefined) {
     data.edges = patch.edges as unknown as Prisma.InputJsonValue;
+  }
+  if (patch.isPublic !== undefined) {
+    data.isPublic = patch.isPublic;
+    data.shareId = patch.isPublic ? row.shareId ?? nanoid(16) : null;
   }
 
   const updated = await prisma.diagram.update({

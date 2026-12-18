@@ -15,7 +15,6 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
-/** Atajos de teclado globales del lienzo. */
 export function useCanvasKeyboard() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

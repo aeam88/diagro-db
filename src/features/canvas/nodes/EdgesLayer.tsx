@@ -113,7 +113,6 @@ export function EdgesLayer({
               strokeLinejoin="round"
             />
 
-            {/* Área de golpeo amplia para seleccionar la conexión. */}
             <path
               d={path}
               fill="none"
