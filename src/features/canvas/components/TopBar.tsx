@@ -10,11 +10,10 @@ import {
 } from "lucide-react";
 
 import { AccountMenu } from "@/features/auth/AccountMenu";
-import { INTENT_MESSAGES } from "@/features/auth/intent";
-import { useNoticeStore } from "@/features/auth/noticeStore";
 import { useRequireAuth } from "@/features/auth/useRequireAuth";
 import { saveCurrentDiagram } from "@/features/cloud/saveDiagram";
 import { importSchemaFile } from "@/features/schema/import";
+import { useExportStore } from "@/features/schema/exportStore";
 
 function ActionButton({
   label,
@@ -42,12 +41,10 @@ function ActionButton({
 
 /**
  * Acciones de nivel documento. Importar lee un schema de Prisma o Drizzle;
- * Guardar envía el diagrama a la nube; Exportar aún muestra el aviso de la
- * Fase 8.
+ * Guardar envía el diagrama a la nube; Exportar abre el diálogo de Fase 8.
  */
 export function TopBar() {
   const requireAuth = useRequireAuth();
-  const showNotice = useNoticeStore((state) => state.show);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSave = () => {
@@ -57,7 +54,7 @@ export function TopBar() {
 
   const handleExport = () => {
     if (!requireAuth("export")) return;
-    showNotice(INTENT_MESSAGES.export);
+    useExportStore.getState().open();
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
