@@ -86,9 +86,19 @@ export function isDiagramEdge(value: unknown): value is DiagramEdge {
     (typeof edge.toCardinality === "string" &&
       CARDINALITIES.has(edge.toCardinality as Cardinality));
   const labelOk = edge.label == null || typeof edge.label === "string";
+  const variantOk =
+    edge.variant == null ||
+    edge.variant === "attribute" ||
+    edge.variant === "relationship";
 
   return (
-    fromOk && toOk && styleOk && fromCardinalityOk && toCardinalityOk && labelOk
+    fromOk &&
+    toOk &&
+    styleOk &&
+    variantOk &&
+    fromCardinalityOk &&
+    toCardinalityOk &&
+    labelOk
   );
 }
 

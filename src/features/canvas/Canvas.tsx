@@ -5,10 +5,12 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
 import { Logo } from "@/components/Logo";
+import { importSchemaFile } from "@/features/schema/import";
 import {
   getNodeBounds,
   type Cardinality,
@@ -163,6 +165,7 @@ export function Canvas() {
     point: Point;
   } | null>(null);
   const [marquee, setMarquee] = useState<MarqueeState | null>(null);
+  const [dropActive, setDropActive] = useState(false);
 
   const diagram = useDiagramStore((state) => state.diagram);
   const tool = useDiagramStore((state) => state.tool);
@@ -233,6 +236,39 @@ export function Canvas() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const dragDepthRef = useRef(0);
+
+  const hasFiles = (event: ReactDragEvent<HTMLDivElement>) =>
+    Array.from(event.dataTransfer.types).includes("Files");
+
+  const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setDropActive(true);
+  };
+
+  const handleDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDropActive(false);
+  };
+
+  const handleDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setDropActive(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) void importSchemaFile(file);
+  };
 
   const panRef = useRef<{
     pointerId: number;
@@ -612,6 +648,10 @@ export function Canvas() {
       onPointerUp={endGesture}
       onPointerCancel={endGesture}
       onContextMenu={(event) => event.preventDefault()}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
     >
       <svg className="absolute inset-0 h-full w-full">
         <defs>
@@ -691,6 +731,19 @@ export function Canvas() {
 
       {/* Viñeta suave en los bordes. */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgb(0_0_0/0.4)_100%)]" />
+
+      {dropActive && (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-background/70 backdrop-blur-[1px]">
+          <div className="rounded-2xl border-2 border-dashed border-accent bg-raised/80 px-8 py-6 text-center shadow-2xl shadow-black/40">
+            <p className="text-sm font-medium text-foreground">
+              Suelta el archivo para importar el schema
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Prisma (.prisma) o Drizzle (.ts)
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Marca. */}
       <div className="pointer-events-none absolute top-5 left-5">

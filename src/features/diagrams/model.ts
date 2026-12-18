@@ -13,6 +13,12 @@ export type Cardinality = "1" | "N" | "M" | "0..1" | "1..N" | "0..N";
 
 export type EdgeStyle = "solid" | "dashed" | "double";
 
+/**
+ * Variantes de arista. `attribute` conecta una entidad con sus atributos y no
+ * muestra cardinalidades; `relationship` (valor por defecto) es una arista ER.
+ */
+export type EdgeVariant = "attribute" | "relationship";
+
 export interface DiagramNode {
   id: string;
   kind: NodeKind;
@@ -37,6 +43,7 @@ export interface DiagramEdge {
   toCardinality?: Cardinality;
   label?: string;
   style: EdgeStyle;
+  variant?: EdgeVariant;
 }
 
 export interface Diagram {
@@ -104,6 +111,7 @@ export function createEdge(
     toCardinality: partial.toCardinality,
     label: partial.label,
     style: partial.style ?? "solid",
+    variant: partial.variant,
   };
 }
 
